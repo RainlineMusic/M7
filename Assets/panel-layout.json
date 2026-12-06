@@ -1,0 +1,180 @@
+{
+  "logicalCanvas": {
+    "width": 1960,
+    "height": 225
+  },
+  "rasterScale": 2,
+  "faceplate": {
+    "x": 20,
+    "y": 24,
+    "width": 1920,
+    "height": 177
+  },
+  "display": {
+    "x": 369.5,
+    "y": 62,
+    "width": 449,
+    "height": 106,
+    "columns": 16,
+    "rows": 2
+  },
+  "controls": [
+    {
+      "id": "input",
+      "type": "rotary",
+      "x": 219,
+      "y": 119.4,
+      "width": 83,
+      "height": 83,
+      "angleMin": -135,
+      "angleMax": 135,
+      "markerRadius": 32
+    },
+    {
+      "id": "encoder",
+      "type": "endlessEncoder",
+      "x": 1023,
+      "y": 120.8,
+      "width": 113,
+      "height": 113
+    },
+    {
+      "id": "prev",
+      "type": "momentary",
+      "x": 867,
+      "y": 87.6,
+      "width": 50,
+      "height": 31
+    },
+    {
+      "id": "next",
+      "type": "momentary",
+      "x": 867,
+      "y": 150.1,
+      "width": 50,
+      "height": 31
+    },
+    {
+      "id": "prog",
+      "type": "momentary",
+      "x": 1149,
+      "y": 62.7,
+      "width": 51,
+      "height": 30
+    },
+    {
+      "id": "reg",
+      "type": "momentary",
+      "x": 1215,
+      "y": 62.7,
+      "width": 51,
+      "height": 30
+    },
+    {
+      "id": "system",
+      "type": "momentary",
+      "x": 1149,
+      "y": 113.2,
+      "width": 51,
+      "height": 30
+    },
+    {
+      "id": "store",
+      "type": "momentary",
+      "x": 1215,
+      "y": 113.2,
+      "width": 51,
+      "height": 30
+    },
+    {
+      "id": "edit",
+      "type": "momentary",
+      "x": 1149,
+      "y": 163.8,
+      "width": 51,
+      "height": 30
+    },
+    {
+      "id": "enter",
+      "type": "momentary",
+      "x": 1215,
+      "y": 163.8,
+      "width": 51,
+      "height": 30
+    },
+    {
+      "id": "favorite1",
+      "type": "momentary",
+      "x": 1344,
+      "y": 67.4,
+      "width": 51,
+      "height": 30
+    },
+    {
+      "id": "favorite2",
+      "type": "momentary",
+      "x": 1429,
+      "y": 67.4,
+      "width": 51,
+      "height": 30
+    },
+    {
+      "id": "favorite3",
+      "type": "momentary",
+      "x": 1514,
+      "y": 67.4,
+      "width": 51,
+      "height": 30
+    },
+    {
+      "id": "favorite4",
+      "type": "momentary",
+      "x": 1599,
+      "y": 67.4,
+      "width": 51,
+      "height": 30
+    },
+    {
+      "id": "tap",
+      "type": "momentary",
+      "x": 1674,
+      "y": 150.6,
+      "width": 50,
+      "height": 30
+    },
+    {
+      "id": "power",
+      "type": "toggle",
+      "x": 1760,
+      "y": 81.1,
+      "width": 54,
+      "height": 54
+    }
+  ],
+  "frontSections": [
+    {
+      "name": "input",
+      "x0": 92,
+      "x1": 308,
+      "z": 0.06
+    },
+    {
+      "name": "display",
+      "x0": 309,
+      "x1": 933,
+      "z": 0.245
+    },
+    {
+      "name": "encoder",
+      "x0": 934,
+      "x1": 1283,
+      "z": 0.1525
+    },
+    {
+      "name": "register",
+      "x0": 1284,
+      "x1": 1868,
+      "z": 0.06
+    }
+  ]
+}

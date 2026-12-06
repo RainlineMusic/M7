@@ -1,0 +1,7 @@
+build*/
+*.user
+*.jucer
+__pycache__/
+measurements/
+Analysis/Listening/
+.DS_Store
