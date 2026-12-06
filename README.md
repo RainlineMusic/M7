@@ -1,82 +1,135 @@
-# Rainline R7 — V1 measured-space reverb, 0.1.1
+# Rainline R7 v0.2.0 — algorithmic research build
 
-Экспериментальный прототип Rainline Music. Измерительная реконструкция характера Gold Hall V1 по собственным аппаратным захватам. Внутренняя прошивка, заводской код и оригинальная сеть задержек M7 не использованы. Название проекта рабочее; предоставленная панель сохранена для внутренней разработки.
+An independent C++ algorithmic reverb research implementation based on public
+functional descriptions of the M7 V1 and the Rainline hardware measurements.
 
-## Состав
+**No convolution, recorded impulse responses, external IR bank or neural audio
+processing.** The product executes ten recursive mono reverb components, analytic
+delay lines, scattering matrices and IIR filters. No measured audio is compiled
+or opened at runtime. The measured v0.1.1 implementation is retained at
+`c4646cc893851a031410adac076b313bae376f4d` on main for laboratory comparison.
 
-Самый большой файл RT30 хранится в шести частях `BankParts/` и автоматически восстанавливается при CMake-конфигурации с проверкой SHA-256. В корне проекта рядом с CMakeLists.txt должны находиться `Source/`, `Assets/` и `Bank/`. Банк нужен для обработки; без него плагин пропускает сухой сигнал и сообщает о проблеме.
+This is an experimental algorithmic starting point, not a claim of proprietary
+topology recovery or phase-identical emulation.
 
-- `Source/Model.*` — банк, выбор измеренного состояния, расчёт смешанных и промежуточных состояний, True Stereo.
-- `Source/Engine.*` — четыре канала длинной partitioned FIR-свёртки JUCE без нормализации и обрезки первого прихода; дополнительное измерительное поле движения.
-- `Source/PluginProcessor.*` — параметры APVTS, off-thread загрузка, 100 мс переход между ядрами, offline-подготовка актуального ядра, bypass, регистры, состояние.
-- `Source/PluginEditor.*` — нативный JUCE-интерфейс из предоставленного растра и разметки; матричный дисплей, рабочие ручки, кнопки и метры.
-- `Bank/` — 138 идентифицированных состояний, каждое с четырьмя когерентными IR и четырьмя коэффициентами изменчивого поля. `manifest.tsv` содержит точное соответствие имени WAV и параметров.
-- `Tools/` — воспроизводимое извлечение, построение и анализ банка. Исходные WAV не дублируются.
-- `Tests/` — проверка движка, процессора, офлайн-рендера, CLI.
-- `Analysis/` — результаты и контрольные аудио. См. **TECHNICAL_REPORT_RU.md**.
+## Signal path
 
-## Сборка
+- Early: four independently excited mono reverberant paths (LL, RL, LR, RR),
+  each with a three-stage 4-port scattering diffuser and eight recursive lines.
+- Late: four separate eight-line recursive paths with dispersive excitation,
+  orthogonal butterfly mixing, inter-path rotations and frequency-dependent
+  damping. Size changes physical delay lengths; Density changes feedback
+  scattering; Diffusion changes the excitation spread/timing.
+- VLF: two independent coupled eight-line low-passed components with their own
+  nonlinear RT dependence. VLF Cut scales this field, separately from LF
+  multiplication. Shared between Early and Late levels. An identified subsonic high-pass
+  controls the low-frequency energy; IIR filtering uses double-precision states.
+- Extra Delay: eight independently moving voices over a 65 ms group; drives
+  Late exclusively. Predelay shifts the Late excitation, not the Early field.
+- V1 modulation is restrained; the motion switch disables ongoing motion for
+  deterministic laboratory measurements. A fixed state is repeatable after reset.
+- Feedback coefficients are calculated from physical line durations and decay
+  targets, with bounded low/high shelves. No block FFT or partitions; host
+  latency is zero (wet propagation/predelay is part of the reverb).
+- All 19 original DSP parameter IDs, 148 V1 programs and seven lab programs
+  retained. JUCE editor, APVTS state and register storage retained. The sound of
+  a legacy v0.1.1 session will change on loading v0.2.0.
 
-JUCE 8.0.12 (commit `29396c22c93392d6738e021b83196283d6e4d850`), CMake >= 3.22, C++17. При первом конфигурировании JUCE загружается из официального репозитория; можно передать локальный checkout с `-DJUCE_DIR=/path/to/JUCE`.
+The 4+4+2 structure is a published simplified description; the use of 8-line
+networks, the exact matrices, secondary paths, filter coefficients and coupling
+are our testable implementation hypotheses, not disclosed Bricasti internals.
+The detailed measurement report is retained privately.
 
-```sh
+## Preset navigation
+
+In program mode, the cursor arrows select a bank (Halls, Plates, Rooms,
+Chambers, Ambience, Spaces, Lab). The encoder browses presets within that bank.
+An asterisk indicates a pending selection; Enter loads it and Prog returns to
+the running program. Clicking the display opens a larger two-column preset
+browser: select a bank, then click a preset to load and audition it. The browser
+supports keyboard selection and Enter. Input defaults to 0 dB with its indicator
+at twelve o'clock; its original -24 to +12 dB range is unchanged.
+
+## Build
+
+With a C++17 compiler only (no JUCE or measurements):
+
+```bash
+bash Tests/build_headless.sh
+```
+
+CMake DSP tools without JUCE:
+
+```bash
+cmake -S . -B build-dsp -DR7_DSP_ONLY=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build-dsp --config Release
+ctest --test-dir build-dsp -C Release --output-on-failure
+```
+
+Product, using the pinned JUCE 8.0.12 revision:
+
+```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release --parallel
+cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-Windows: Visual Studio 2022 + C++ Desktop. macOS: Xcode Command Line Tools. Linux: CMake, C++ compiler, ALSA, freetype/fontconfig и стандартные X11 development packages для JUCE. WebKit не требуется. Targets: VST3/Standalone; на macOS также AU. AAX не включён.
+Use `-DJUCE_DIR=/path/to/JUCE` for a local JUCE checkout. The product targets
+are VST3/Standalone and AU on Apple. GitHub Actions packages Windows x64 and
+macOS universal **without Bank**. No additional support directory is needed.
 
-В разработке автоматически используется `Bank/` из дерева исходников. Для установки вне этого дерева скопировать **папку Bank целиком**:
+## Offline identification
 
-- macOS: `~/Library/Application Support/Rainline/R7/Bank`
-- Windows: `%APPDATA%\Rainline\R7\Bank`
-- Linux: каталог userApplicationDataDirectory JUCE (обычно `~/.config/Rainline/R7/Bank`)
-- Любая ОС: переменная окружения `RAINLINE_R7_BANK` с полным путём к папке Bank и перезапуск хоста.
+The private laboratory file `Calibration/targets.json` stores scalar measured statistics across 138
+capture states (energy, nine band energies, temporal quantiles, IACC and
+hardware decay estimates). The band energies and quantiles are a surrogate
+from coherent + residual bank energy; the T20 and EDT estimates come from
+the actual measured captures. Measurement targets and validation logs are not
+included in this public branch. None are compiled or read by the plugin.
 
-Никаких сетевых обращений, авторизации или загрузки измерений внутри аудиопотока. Банк сформирован из предоставленных Rainline Music измерений.
+`Calibration/tuning.json` is the actual compact set of 195 model coefficients;
+`Source/Calibration.h` is its compiled C++ representation. The first
+calibration fits 32 Early Select profiles, baseline Late and VLF/EQ; the
+refinement fits baseline late buildup, RT and Size gain laws, shared VLF balance
+and subsonic high-pass/low-pass cutoffs. Cross-parameter
+states a121–a137 are reserved for verification, not used for fitting. This is
+a first parametric identification, not recovery of the exact delay topology.
 
-## Управление
+The old Bank can be obtained in a separate local worktree without affecting
+the product branch:
 
-- **Prog** — 148 настроек шести банков V1 (Halls, Plates, Rooms, Chambers, Ambience, Spaces) и семь измерительных программ. Названия и значения из декодированных таблиц Freecasti. Звук всех программ моделируется по замерам Gold Hall V1.
-- **Edit** — стрелки выбирают один из 19 параметров; энкодер меняет значение. Щелчок колесом/перетаскивание и стрелки клавиатуры.
-- **System** — Wet Mix, Input Gain, Motion, Model Status. Move/Coherent (Measured field / Coherent only) — статистическое движение или статический вариант для диагностики.
-- **Reg / Store** — регистры 1–4, Enter для загрузки или сохранения; кнопки 1–4 быстро восстанавливают регистр. Регистры сохраняются в состоянии проекта.
-- **Tap** — Pre Delay; два нажатия.
-- **Power** — bypass с коротким de-click.
-- Входной уровень по умолчанию 0 dB, Wet 100%, Motion включён.
-- `Measured IR` / `Measured V1` — состояние непосредственно измерено; `Interpolated` / `V1 estimate` — комбинация и преобразование опорных состояний. После изменения параметров дождаться смены статуса. Статический офлайн-рендер автоматически использует актуальный параметр до первого сэмпла.
-- На 96 кГц сохраняется калиброванная задержка исходного аппаратного поля (~6,7 мс до первых значимых приходов). Задержка алгоритма свёртки — 0 сэмплов, не путать её с физической структурой IR.
-
-Важно: проект для дальнейшей доводки, не релизная сборка. Сборка и автоматические тесты выполнены на Linux x86_64. Linux VST3 дополнительно загружен как отдельный бинарный плагин в тестовом JUCE-хосте при 48 кГц. Windows/macOS/AU проверяются через GitHub Actions; тест музыкального проекта в DAW ещё нужен. При длинных RT и нескольких инстансах следует отдельно оценить реальное CPU/RAM на целевых компьютерах.
-
-## Воспроизведение банка
-
-```sh
-python -m pip install -r Tools/requirements.txt
-python Tools/unpack.py /path/to/five/audio-archives ./measurements
-python Tools/build_bank.py ./measurements ./Bank ./Analysis
-python Tools/build_motion.py ./measurements ./Bank ./Analysis
-python Tools/build_excitation.py ./Bank ./Analysis/delay_holdout.csv
-python Tools/verify_bank.py ./Bank --write
-python Tools/analyze_multitone.py ./measurements ./Analysis/multitone.csv
-python Tools/analyze_decay.py ./measurements ./Bank ./Analysis
+```bash
+git worktree add --detach ../R7-lab c4646cc893851a031410adac076b313bae376f4d
+cd ../R7-lab
+cmake -P Tools/restore_bank.cmake
+cd -
+python -m pip install numpy scipy
+python Tools/extract_algorithm_targets.py ../R7-lab/Bank ../R7-lab/Analysis/decay.csv Calibration/targets.json
+mkdir -p build-algorithmic
+c++ -O3 -DNDEBUG -std=c++17 -shared -fPIC Source/Engine.cpp Tools/CalibrationBridge.cpp -o build-algorithmic/calibration.so
+python Tools/fit_algorithm.py
+python Tools/refine_algorithm.py
+# With privately retained hardware captures:
+python Tools/refine_vlf.py /path/to/measurements
+python Tools/fit_subsonic.py /path/to/measurements
+python Tools/evaluate_algorithm.py
+python Tools/compare_density.py ../R7-lab/Bank
 ```
 
-Bank format `R7IR`: little-endian magic 4 bytes, uint32 Fs, uint32 N, float32 scale, N frames of signed 24-bit interleaved coefficients in order LL/RL/LR/RR (input-major; first symbol output). Data is calibrated by input level; no independent peak normalization. Each `.motion.r7ir` can have a different length. SHA-256 integrity manifest is included. Eight drive_*.r7ir files contain the additional delay excitation matrices.
+The shared-library command is for Linux; on macOS/Windows use the CMake
+`R7Calibration` shared target and pass its path to the Python tools with
+`--library`. The final coefficients are already committed, so fitting is
+**not** required for building or running the plugin. The fitting scripts
+optimize the current model; they may select different coefficients from the
+historical intermediate architecture. Exact committed coefficients can be
+reproduced by the `header()` helper from `Calibration/tuning.json`.
 
-## CLI
+Standalone renderer accepts interleaved float32 stereo PCM, little endian:
 
-```sh
-# Float32 little-endian stereo interleaved input and output
-R7Render Bank dry.f32 wet.f32 96000 1 emix=0 size=24 rt=2
+```bash
+build-algorithmic/R7Render in.f32 out.f32 96000 1 rt=2 size=12 emix=0
 ```
 
-Motion flag 0 = coherent, 1 = moving field. Example input conversion:
-
-```sh
-ffmpeg -i dry.wav -f f32le -ac 2 -ar 96000 dry.f32
-ffmpeg -f f32le -ac 2 -ar 96000 -i wet.f32 -c:a pcm_s24le wet.wav
-```
-
-Listening examples in Analysis/Listening: сухой сигнал, аппаратный 20/20, когерентный рендер и основной Motion-рендер. Все выровнены по общей цифровой калибровке, без изменения уровня; 96 кГц, 24-bit, 7 сек.
+The algorithm's statistical evaluation is not a hardware null test.
+Earlier v0.1.1 bank-based reports remain in the archived main revision as a
+separate laboratory baseline.

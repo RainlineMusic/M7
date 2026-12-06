@@ -1,9 +1,5 @@
 #pragma once
 #include <array>
-#include <vector>
-#include <filesystem>
-#include <string>
-#include <cstdint>
 namespace r7 {
 constexpr int captureRate=96000;
 enum Param { RT, Size, Diff, Dens, Roll, HF, HFC, LF, LFC, VLF, ESelect, ERoll, Mod, Pre, EMix, LMix, DTime, DLevel, DMod, Count };
@@ -21,28 +17,5 @@ inline constexpr Descriptor descriptors[Count]={
  {"dmod","Delay Mod",-1,10,1,-1}
 };
 using Params=std::array<float,Count>;
-Params defaults();
-struct Kernel {
- // input-major, LL RL LR RR (output immediately within each input)
- std::array<std::vector<float>,4> ch;
- size_t size() const {return ch[0].size();}
- void resize(size_t n){for(auto& c:ch)c.resize(n);}
-};
-struct Anchor {std::string id,mode,source;size_t frames{};Params p{};};
-struct Result {Kernel ir;std::string description; bool measured=false;};
-class Bank {
-public:
- explicit Bank(const std::filesystem::path&);
- bool valid() const {return !anchors.empty();}
- const std::vector<Anchor>& catalog()const{return anchors;}
- Kernel load(const Anchor&,bool motion=false)const;
- Result build(Params,bool motion=false)const;
-private:
- std::filesystem::path root;
- std::vector<Anchor> anchors;
- const Anchor& best(const Params&,bool early)const;
- Kernel early(const Params&,bool motion)const;
- Kernel late(const Params&,bool motion)const;
- Kernel delay(const Params&,const Kernel& lateField)const;
-};
+inline Params defaults(){Params p{};for(int i=0;i<Count;++i)p[i]=descriptors[i].initial;return p;}
 }

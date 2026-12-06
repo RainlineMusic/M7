@@ -1,72 +1,116 @@
 #include "../Source/Engine.h"
 #include "../Source/FactoryPrograms.h"
-#include <iostream>
-#include <stdexcept>
-#include <cmath>
-#include <random>
+#include "../Source/ProgramNavigation.h"
+#include <algorithm>
 #include <chrono>
-static void require(bool c,const char* message){if(!c)throw std::runtime_error(message);}
-int main(int argc,char**argv){
+#include <cmath>
+#include <iostream>
+#include <random>
+#include <stdexcept>
+#include <vector>
+using namespace r7;
+using Field=std::array<std::vector<float>,2>;
+static void require(bool condition,const char* msg){if(!condition)throw std::runtime_error(msg);}
+static Field render(const Params& p,int fs,int frames,int side=0,int block=257,float motion=0){
+ Engine e;e.prepare(fs,p);require(e.latency()==0,"latency");
+ std::vector<float> l(frames),r(frames);(side?r:l)[0]=1;
+ Field out{std::vector<float>(frames),std::vector<float>(frames)};
+ for(int pos=0;pos<frames;pos+=block){
+  const int n=std::min(block,frames-pos);
+  e.process(l.data()+pos,r.data()+pos,n,out[0].data()+pos,out[1].data()+pos,motion);
+ }
+ return out;
+}
+static double energy(const Field& a,int first=0,int last=-1){
+ double e=0;for(const auto& c:a)for(int i=first;i<(last<0?int(c.size()):std::min(last,int(c.size())));++i){
+  require(std::isfinite(c[i]),"nonfinite output");e+=double(c[i])*c[i];
+ }return e;
+}
+static double difference(const Field& a,const Field& b,int first=0,int last=-1){
+ double e=0;for(int c=0;c<2;++c)for(int i=first;i<(last<0?int(a[c].size()):std::min(last,int(a[c].size())));++i){double d=double(a[c][i])-b[c][i];e+=d*d;}return e;
+}
+int main(){
  try{
-  if(argc<2)throw std::runtime_error("Usage: R7CoreTests Bank");
-  r7::Bank b(argv[1]);require(b.valid(),"bank missing");
-  auto p=r7::defaults();int tested=0;
-  for(auto& a:b.catalog()){
-   auto h=b.load(a);require(h.size()==a.frames,"length");
-   for(auto& c:h.ch)for(float x:c)require(std::isfinite(x),"non-finite");
-   auto v=b.load(a,true);require(v.size()>0,"motion missing");for(auto& c:v.ch)for(float x:c)require(std::isfinite(x),"non-finite motion");
-   auto model=b.build(a.p);require(model.measured,"anchor not found");++tested;
+  require(totalPrograms==155,"program count changed");
+  require(inputIndicatorDegrees(-24)==-135&&inputIndicatorDegrees(0)==0&&inputIndicatorDegrees(12)==135,"input indicator range");
+  for(int i=0;i<int(banks.size());++i){
+   const auto& b=banks[static_cast<size_t>(i)];
+   require(stepPreset(b.first,-1)==b.first+b.count-1,"preset previous wrap");
+   require(stepPreset(b.first+b.count-1,1)==b.first,"preset next wrap");
+   require(stepBank(b.first,1)==banks[static_cast<size_t>((i+1)%int(banks.size()))].first,"next bank");
+   require(stepBank(b.first,-1)==banks[static_cast<size_t>((i+int(banks.size())-1)%int(banks.size()))].first,"prev bank");
   }
-  std::cout<<"Verified "<<tested<<" anchor records and all PCM frames\n";
-  auto h=b.build(p).ir;
-  for(double fs:{96000.,48000.,44100.}){
-   r7::Engine engine(h,fs,256);
-   for(int side=0;side<2;++side){
-    engine.reset();int len=int(fs*std::min(3.,double(h.size())/r7::captureRate));
-    std::vector<float> l(len),r(len),oL(len),oR(len);(side? r:l)[0]=1;
-    int pos=0;while(pos<len){int n=std::min(127+(pos%129),len-pos);engine.process(l.data()+pos,r.data()+pos,n,oL.data()+pos,oR.data()+pos);pos+=n;}
-    double sum=0,err=0;for(int i=0;i<len;++i){sum+=double(oL[i])*oL[i]+double(oR[i])*oR[i];if(fs==96000){double eL=oL[i]-h.ch[side*2][i],eR=oR[i]-h.ch[side*2+1][i];err+=eL*eL+eR*eR;}}
-    require(sum>1e-10&&std::isfinite(sum),"no usable output");
-    std::cout<<fs<<" Hz input "<<side<<" energy "<<sum<<" latency "<<engine.latency();
-    if(fs==96000){double db=10*std::log10(std::max(err/sum,1e-30));std::cout<<" numerical null "<<db<<" dB";require(db<-85,"convolution routing or precision error");}
-    std::cout<<"\n";
-   }
-  }
-  {
-   auto res=b.build(p,true).ir;r7::MotionEngine em(h,res,96000,256);
-   constexpr int len=96000;std::vector<float> l(len),r(len),a(len),c(len),u(len),v(len);l[0]=1;
-   em.process(l.data(),r.data(),len,a.data(),c.data(),0);
-   double err=0,energy=0;for(int i=0;i<len;++i){double x=a[i]-h.ch[0][i],y=c[i]-h.ch[1][i];err+=x*x+y*y;energy+=double(a[i])*a[i]+double(c[i])*c[i];}
-   require(10*std::log10(std::max(err/energy,1e-30))<-85,"coherent bypass inaccurate");
-   em.reset();em.process(l.data(),r.data(),len,u.data(),v.data(),1);
-   double diff=0;for(int i=0;i<len;++i){double x=u[i]-a[i],y=v[i]-c[i];diff+=x*x+y*y;require(std::isfinite(u[i])&&std::isfinite(v[i]),"bad motion");}
-   require(diff>1e-8,"motion not active");std::cout<<"Motion difference energy "<<diff<<" ; coherent bypass accurate\n";
-   em.reset();em.process(l.data(),r.data(),len,a.data(),c.data(),1);
-   double repeat=0;for(int i=0;i<len;++i)repeat+=double(u[i]-a[i])*(u[i]-a[i])+double(v[i]-c[i])*(v[i]-c[i]);
-   require(repeat<1e-12,"motion not repeatable after reset");
-  }
-  std::mt19937 r(502);for(int k=0;k<12;++k){
-   auto v=p;v[r7::Size]=float(r()%31);v[r7::RT]=k==0?30.f:.5f+float(r()%40)*.1f;
-   v[r7::Diff]=float(r()%11);v[r7::Dens]=float(r()%11);v[r7::HF]=.4f;v[r7::LF]=2;v[r7::Pre]=37;
-   v[r7::ESelect]=float(r()%32);v[r7::VLF]=-7;v[r7::DLevel]=-13;v[r7::DTime]=440;
-   auto z=b.build(v);require(z.ir.size()>0,"empty mapped combination");
-   for(auto& c:z.ir.ch)for(float x:c)require(std::isfinite(x),"bad mapped output");
-   std::cout<<"Combination "<<k<<" frames "<<z.ir.size()<<"\n";
-  }
-  for(const auto& preset:r7::factoryPrograms){
-   for(bool motion:{false,true}){
-    auto model=b.build(preset.params,motion);
-    require(model.ir.size()>0,"empty factory kernel");
-    double energy=0;
-    for(const auto& channel:model.ir.ch)for(float sample:channel){
-     require(std::isfinite(sample),"non-finite factory kernel");
-     energy+=double(sample)*sample;
+  auto p=defaults();const auto start=std::chrono::steady_clock::now();
+  for(int fs:{44100,48000,88200,96000,192000}){
+   for(int side:{0,1}){
+    auto a=render(p,fs,fs,side,127);
+    auto b=render(p,fs,fs,side,509);
+    require(difference(a,b)==0,"block dependence");
+    for(int c=0;c<2;++c){
+     double sum=0;for(float x:a[c]){require(std::isfinite(x),"nonfinite");sum+=double(x)*x;}
+     require(sum>1e-7&&sum<10,"missing stereo route or unstable gain");
     }
-    if(!motion&&!(energy>1e-10&&energy<100.0))
-     throw std::runtime_error(std::string("factory kernel energy: ")+preset.name);
+    std::cout<<fs<<" Hz input "<<side<<" energy "<<energy(a)<<" block invariant\n";
    }
   }
-  std::cout<<"Verified "<<std::size(r7::factoryPrograms)<<" factory kernels and motion fields\n";
-  std::cout<<"PASS\n";return 0;
- }catch(const std::exception&e){std::cerr<<"FAIL: "<<e.what()<<"\n";return 1;}
+  const int fs=48000,n=fs*2;
+  // True stereo: L and R excitations have different four paths.
+  auto a=render(p,fs,n,0),b=render(p,fs,n,1);
+  require(difference(a,b)>1e-6,"collapsed true stereo");
+  auto quiet=p;quiet[EMix]=quiet[LMix]=0;
+  require(energy(render(quiet,fs,n))==0,"mix mute");
+  auto early=p;early[LMix]=0;auto late=p;late[EMix]=0;
+  auto earlyPre=early;earlyPre[Pre]=500;earlyPre[DLevel]=-6;
+  require(difference(render(early,fs,n),render(earlyPre,fs,n))==0,"Delay or predelay leaking into Early");
+  // Regression: steep Rolloff must not expose an uncontrolled subsonic
+  // VLF peak. The energy bounds cover the measured 80/480 Hz anchor states.
+  for(auto f:{80.f,480.f}){
+   auto cut=late;cut[Roll]=f;
+   const auto en=energy(render(cut,96000,192000,0,256,1))+energy(render(cut,96000,192000,1,256,1));
+   require(en>0.003&&en<(f==80.f?.016:.026),"low Rolloff/VLF energy regression");
+  }
+  auto latePre=late;latePre[Pre]=200;latePre[VLF]=-20;auto lateCut=late;lateCut[VLF]=-20;
+  require(energy(render(latePre,fs,n),0,fs/5)<energy(render(lateCut,fs,n),0,fs/5)*.15,"late predelay failed");
+  auto lateDelay=late;lateDelay[DTime]=500;lateDelay[DLevel]=-6;
+  require(difference(render(late,fs,n),render(lateDelay,fs,n),0,fs*4/10)==0,"delay arrives too early");
+  require(difference(render(late,fs,n),render(lateDelay,fs,n),fs/2)>1e-8,"delay branch inactive");
+  auto moving=p;moving[Mod]=8;moving[DMod]=8;moving[DLevel]=-6;
+  auto m=render(moving,fs,n,0,127,1),m2=render(moving,fs,n,0,509,1);
+  require(difference(m,m2)==0,"modulated block dependence");
+  require(difference(m,render(moving,fs,n,0,127,0))>1e-7,"motion inactive");
+  // All 19 DSP parameters alter an appropriate excitation. DTime/DMod
+  // need enabled Delay, while crossovers need nonunity RT multipliers.
+  auto base=p;base[HF]=.5f;base[LF]=2;base[DLevel]=-9;base[Mod]=4;base[DMod]=4;
+  auto ref=render(base,fs,n,0,257,1);
+  for(int k=0;k<Count;++k){
+   auto z=base;z[k]=(std::abs(z[k]-descriptors[k].min)>0.001f)?descriptors[k].min:descriptors[k].max;
+   auto v=render(z,fs,n,0,257,1);
+   if(!(difference(ref,v)>1e-9))throw std::runtime_error(std::string("inactive DSP parameter: ")+descriptors[k].id);
+  }
+  // No outside files. All preset values survive and produce a finite stereo field.
+  for(const auto& preset:factoryPrograms){
+   auto h=render(preset.params,44100,44100,0,256,1);const double en=energy(h);
+   if(!(en>1e-10&&en<10))throw std::runtime_error(std::string("invalid factory state: ")+preset.name);
+  }
+  std::cout<<"Verified "<<std::size(factoryPrograms)<<" factory programs\n";
+  // Stress: RT max, LF max, extreme Size/Diff/Density, rapidly changing controls.
+  Engine engine;auto stress=p;stress[RT]=30;stress[LF]=4;stress[HF]=.2f;stress[Mod]=10;stress[DLevel]=-6;stress[DMod]=10;
+  engine.prepare(48000,stress);constexpr int bs=137;
+  std::array<float,bs> x{},y{},u{},v{};std::mt19937 rng(501);
+  double peak=0;
+  for(int block=0;block<8000;++block){
+   if(block<3000&&block%31==0){
+    stress[Size]=float(rng()%31);stress[Diff]=float(rng()%11);stress[Dens]=float(rng()%11);
+    stress[Pre]=float(rng()%501);stress[DTime]=100+float(rng()%901);stress[ESelect]=float(rng()%32);
+    stress[RT]=.2f+float(rng()%597)*.05f;stress[Roll]=80+float(rng()%699)*40;engine.setParams(stress);
+   }
+   for(int i=0;i<bs;++i){x[i]=block<2000?(float(rng()%20001)/10000-1)*.3f:0;y[i]=-x[i]*.25f;}
+   engine.process(x.data(),y.data(),bs,u.data(),v.data(),1);
+   for(int i=0;i<bs;++i){require(std::isfinite(u[i])&&std::isfinite(v[i]),"nonfinite automation");peak=std::max({peak,std::abs(double(u[i])),std::abs(double(v[i]))});}
+  }
+  require(peak<20,"automation instability");std::cout<<"Stress peak "<<peak<<"\n";
+  engine.reset();x.fill(0);y.fill(0);engine.process(x.data(),y.data(),bs,u.data(),v.data(),1);
+  for(int i=0;i<bs;++i)require(u[i]==0&&v[i]==0,"reset not silent");
+  std::cout<<"PASS all DSP checks in "<<std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count()<<" s\n";
+ }catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<"\n";return 1;}
 }

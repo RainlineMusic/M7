@@ -1,5 +1,7 @@
 #pragma once
 #include "PluginProcessor.h"
+#include "ProgramNavigation.h"
+#include <juce_gui_basics/juce_gui_basics.h>
 #include <functional>
 class PanelControl final:public juce::Component,public juce::SettableTooltipClient {
 public:
@@ -18,11 +20,15 @@ class R7Editor final:public juce::AudioProcessorEditor,private juce::Timer {
 public:
  explicit R7Editor(R7Processor&);~R7Editor()override;
  void paint(juce::Graphics&)override;void resized()override;
+ std::unique_ptr<juce::Component> createPresetBrowserContent();
 private:
  void timerCallback()override;
  enum class Mode{program,edit,system,reg,store,tap};
  void action(const juce::String&);
  void turn(int);void select(int);void display(juce::Graphics&);
+ void showPresetBrowser();
+ void syncProgram();
+ void loadBrowsedProgram(int);
  std::pair<juce::String,juce::String> lines()const;
  juce::String formatted(int)const;
  struct UI {std::unique_ptr<PanelControl> zone;juce::Rectangle<float> logical;};
@@ -30,6 +36,8 @@ private:
  R7Processor& p;juce::Image plate,labels,cache;
  std::vector<UI> zones;
  Mode mode=Mode::program;int edit=0,system=0,slot=0;
+ int browsedProgram=0,lastObservedProgram=0;
+ juce::Component::SafePointer<juce::CallOutBox> presetCallout;
  double previousTap=0;float meterL=0,meterR=0;
  JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(R7Editor)
 };

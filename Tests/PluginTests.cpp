@@ -1,12 +1,12 @@
 #include "../Source/PluginProcessor.h"
+#include "../Source/PluginEditor.h"
 #include <iostream>
 #include <cmath>
 static void check(bool result,const char* msg){if(!result)throw std::runtime_error(msg);}
 int main(int argc,char** argv){
  try{
-  if(argc<2)throw std::runtime_error("Usage: R7PluginTests Bank");
   juce::ScopedJuceInitialiser_GUI gui;
-  r7::Bank bank(argv[1]);R7Processor p;p.setNonRealtime(true);
+  R7Processor p;p.setNonRealtime(true);
   for(int index=7;index<p.getNumPrograms();++index){
    p.setCurrentProgram(index);auto actual=p.parameters();const auto& preset=r7::factoryPrograms[index-7];
    for(int j=0;j<r7::Count;++j) if(std::abs(actual[j]-preset.params[j])>.004f)
@@ -16,21 +16,28 @@ int main(int argc,char** argv){
   std::cout<<"Verified "<<std::size(r7::factoryPrograms)<<" factory programs through host API\n";
   p.setCurrentProgram(0);
   p.setValue("motion",0);p.prepareToPlay(96000,256);
-  check(p.modelStatus.load()==2,"Processor failed to load default model");
-  if(argc>2){std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditor());
-   auto image=editor->createComponentSnapshot(editor->getLocalBounds(),true,1.0f);juce::File file(juce::String::fromUTF8(argv[2]));file.deleteFile();
+  check(p.modelStatus.load()==3&&p.getLatencySamples()==0,"Processor failed to initialize algorithmic engine");
+  if(argc>1){std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditor());
+   auto image=editor->createComponentSnapshot(editor->getLocalBounds(),true,1.0f);juce::File file(juce::String::fromUTF8(argv[1]));file.deleteFile();
    if(auto stream=file.createOutputStream()){juce::PNGImageFormat png;check(png.writeImageToStream(image,*stream),"editor PNG failed");}
   }
   auto testImpulse=[&](const r7::Params& params){
-   auto h=bank.build(params).ir;double e=0,norm=0;juce::MidiBuffer midi;int length=int(std::min<size_t>(h.size(),96000));
-   for(int pos=0;pos<length;){int n=std::min(177,length-pos);juce::AudioBuffer<float> buf(2,n);buf.clear();if(pos==0)buf.setSample(0,0,1);p.processBlock(buf,midi);
-    for(int i=0;i<n;++i)for(int c=0;c<2;++c){double target=h.ch[c][pos+i];double delta=buf.getSample(c,i)-target;norm+=target*target;e+=delta*delta;}pos+=n;
+   r7::Engine e;e.prepare(96000,params);
+   double error=0,norm=0;juce::MidiBuffer midi;constexpr int length=96000;
+   for(int pos=0;pos<length;){
+    int n=std::min(177,length-pos);juce::AudioBuffer<float> buf(2,n);buf.clear();
+    std::vector<float> l(n),r(n),a(n),b(n);if(pos==0){buf.setSample(0,0,1);l[0]=1;}
+    e.process(l.data(),r.data(),n,a.data(),b.data(),0);p.processBlock(buf,midi);
+    for(int i=0;i<n;++i)for(int c=0;c<2;++c){
+     const double target=c?b[i]:a[i],delta=buf.getSample(c,i)-target;norm+=target*target;error+=delta*delta;
+    }pos+=n;
    }
-   double db=10*std::log10(std::max(e/norm,1e-30));std::cout<<"Processor null vs kernel "<<db<<" dB\n";check(db<-85,"Routing or state error");
+   const double db=10*std::log10(std::max(error/norm,1e-30));
+   std::cout<<"Processor null vs standalone DSP "<<db<<" dB\n";
+   check(norm>1e-8&&db<-85,"Routing or state error");
   };
   testImpulse(r7::defaults());
-  // Immediate offline preset change must replace kernel before sample zero.
-  p.setValue("emix",0);auto q=r7::defaults();q[r7::EMix]=0;testImpulse(q);
+  p.setValue("emix",0);p.reset();auto q=r7::defaults();q[r7::EMix]=0;testImpulse(q);
   p.setValue("rt",8);p.setValue("size",24);p.saveRegister(1);
   p.setValue("rt",2);p.setValue("size",12);p.recallRegister(1);
   check(std::abs(p.value("rt")-8)<.02f&&std::abs(p.value("size")-24)<.01f,"register restore");
@@ -38,12 +45,45 @@ int main(int argc,char** argv){
   check(std::abs(p2.value("rt")-8)<.02&&std::abs(p2.value("size")-24)<.01,"session state restore");
   p2.recallRegister(1);check(std::abs(p2.value("rt")-8)<.02,"saved register");
   std::unique_ptr<juce::AudioProcessorEditor> ed(p.createEditor());check(ed&&ed->getWidth()>0,"editor missing");
+  // Simulate the actual panel controls through keyboard activation. Browsing
+  // does not change the host program until ENTER is pressed.
+  auto press=[&](const char* name,int key=juce::KeyPress::returnKey){
+   auto* control=dynamic_cast<PanelControl*>(ed->findChildWithID(name));
+   check(control!=nullptr,"missing control");check(control->keyPressed(juce::KeyPress(key)),"control did not handle key");
+  };
+  auto h=r7::banks[0],pl=r7::banks[1];
+  p.setCurrentProgram(h.first);
+  press("next");press("encoder",juce::KeyPress::upKey);
+  check(p.getCurrentProgram()==h.first,"browse changed loaded program");
+  press("enter");check(p.getCurrentProgram()==pl.first+1,"bank/preset navigation did not load");
+  p.setCurrentProgram(h.first+h.count-1);
+  press("encoder",juce::KeyPress::upKey);check(p.getCurrentProgram()==h.first+h.count-1,"encoder changed running program");
+  press("enter");check(p.getCurrentProgram()==h.first,"encoder failed to wrap within bank");
+  press("next");press("prog");press("enter");
+  check(p.getCurrentProgram()==h.first,"PROG did not cancel pending program");
+  press("prev");press("enter");check(p.getCurrentProgram()==0,"bank wrap to Lab failed");
+  check(ed->findChildWithID("display")!=nullptr,"preset browser hit target missing");
+  check(r7::inputIndicatorDegrees(p.value("input"))==0.f,"unity indicator is not at noon");
+  auto browser=dynamic_cast<R7Editor*>(ed.get())->createPresetBrowserContent();
+  auto* bl=dynamic_cast<juce::ListBox*>(browser->findChildWithID("preset-banks"));
+  auto* ps=dynamic_cast<juce::ListBox*>(browser->findChildWithID("preset-programs"));
+  check(bl&&ps&&bl->getListBoxModel()->getNumRows()==7,"browser bank list");
+  bl->selectRow(1);check(ps->getListBoxModel()->getNumRows()==pl.count,"browser did not change preset bank");
+  ps->selectRow(2);check(p.getCurrentProgram()==0,"browser focus changed running program");
+  ps->getListBoxModel()->returnKeyPressed(2);check(p.getCurrentProgram()==pl.first+2,"browser load failed");
+  if(argc>1){
+   auto img=browser->createComponentSnapshot(browser->getLocalBounds(),true,1.f);
+   auto file=juce::File(juce::String::fromUTF8(argv[1])).getSiblingFile("r7-preset-browser.png");
+   file.deleteFile();if(auto stream=file.createOutputStream()){juce::PNGImageFormat png;check(png.writeImageToStream(img,*stream),"browser PNG failed");}
+  }
+  browser.reset();
+  std::cout<<"PASS panel bank navigation, preset wrap, Enter/Prog, unity angle and browser lists\n";
   // Power bypass (declick ramp allowed).
   p.setValue("power",0);juce::MidiBuffer m;
   juce::AudioBuffer<float> b(2,4096);b.clear();p.processBlock(b,m);b.clear();b.setSample(0,0,.5f);b.setSample(1,0,-.3f);p.processBlock(b,m);
   check(std::abs(b.getSample(0,0)-.5f)<1e-6&&std::abs(b.getSample(1,0)+.3f)<1e-6,"bypass failed");
   p2.setCurrentProgram(17);p2.getStateInformation(state);p.setStateInformation(state.getData(),int(state.getSize()));check(p.getCurrentProgram()==17,"program ID after session restore");
-  ed.reset();p.releaseResources();std::cout<<"PASS processor state, immediate offline switch, editor construction and bypass\n";
+  ed.reset();p.releaseResources();std::cout<<"PASS processor state, algorithmic routing/reset, editor construction and bypass\n";
   return 0;
  }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}
 }

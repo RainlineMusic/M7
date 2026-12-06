@@ -8,3 +8,13 @@ Analysis/Listening/
 
 # Reconstructed from BankParts/ during CMake configuration
 Bank/a006.r7ir
+
+# Measured lab assets belong to v0.1.1, never the product branch.
+/Bank/
+/BankParts/
+
+# Private measurement-derived targets and validation logs (not distributed)
+/Analysis/
+/TECHNICAL_REPORT_RU.md
+/Calibration/*
+!/Calibration/tuning.json

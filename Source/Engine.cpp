@@ -1,70 +1,306 @@
 #include "Engine.h"
+#include "Calibration.h"
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <stdexcept>
+
 namespace r7 {
-namespace {int head(size_t len){return len>captureRate*12u?32768:len>captureRate*4u?16384:len>captureRate*1u?8192:4096;}}
-Engine::Engine(const Kernel& h,double fs,int maximumBlock):
- block(std::max(1,maximumBlock)),queue(8),
- convL(juce::dsp::Convolution::NonUniform{head(h.size())},queue),
- convR(juce::dsp::Convolution::NonUniform{head(h.size())},queue),a(2,block),b(2,block){
- if(h.size()==0||!std::isfinite(fs)||fs<=0)throw std::runtime_error("Invalid engine parameters");
- juce::AudioBuffer<float> l(2,int(h.size())),r(2,int(h.size()));
- for(int c=0;c<2;++c){l.copyFrom(c,0,h.ch[c].data(),int(h.size()));r.copyFrom(c,0,h.ch[c+2].data(),int(h.size()));}
- using C=juce::dsp::Convolution;
- convL.loadImpulseResponse(std::move(l),captureRate,C::Stereo::yes,C::Trim::no,C::Normalise::no);
- convR.loadImpulseResponse(std::move(r),captureRate,C::Stereo::yes,C::Trim::no,C::Normalise::no);
- juce::dsp::ProcessSpec spec{fs,juce::uint32(block),2};
- convL.prepare(spec);convR.prepare(spec);
- if(convL.getLatency()!=convR.getLatency())throw std::runtime_error("Stereo convolution latency mismatch");
+namespace {
+constexpr double pi64=3.14159265358979323846;
+constexpr float pi=3.14159265358979323846f, twoPi=2*pi, log60=6.907755279f, invSqrt8=.353553390593f;
+float limit(float x,float lo,float hi) noexcept {return std::max(lo,std::min(hi,x));}
+float db(float x) noexcept {return std::pow(10.f,x*.05f);}
+float level(float x) noexcept {return x<=0?0:db(x-20);}
+float pole(float f,float fs) noexcept {return std::exp(-twoPi*limit(f,1.f,fs*.48f)/fs);}
+float tiny(float x) noexcept {return std::abs(x)<1.e-23f?0.f:x;}
+float randomUnit(unsigned seed) noexcept {
+    seed^=seed>>16;seed*=0x7feb352du;seed^=seed>>15;seed*=0x846ca68bu;seed^=seed>>16;
+    return float(seed&0xffffu)/65535.f;
 }
-void Engine::process(const float* left,const float* right,int n,float* outL,float* outR) noexcept{
- for(int offset=0;offset<n;offset+=block){
-  int len=std::min(block,n-offset);
-  for(int c=0;c<2;++c){a.copyFrom(c,0,left+offset,len);b.copyFrom(c,0,right+offset,len);}
-  auto ab=juce::dsp::AudioBlock<float>(a).getSubBlock(0,size_t(len));
-  auto bb=juce::dsp::AudioBlock<float>(b).getSubBlock(0,size_t(len));
-  convL.process(juce::dsp::ProcessContextReplacing<float>(ab));
-  convR.process(juce::dsp::ProcessContextReplacing<float>(bb));
-  juce::FloatVectorOperations::add(outL+offset,a.getReadPointer(0),b.getReadPointer(0),len);
-  juce::FloatVectorOperations::add(outR+offset,a.getReadPointer(1),b.getReadPointer(1),len);
- }
+float sign(unsigned seed) noexcept {return randomUnit(seed)>.5f?1.f:-1.f;}
+void rotate(float& a,float& b,float c,float s) noexcept {const float u=a,v=b;a=c*u+s*v;b=-s*u+c*v;}
+void scatter4(std::array<float,4>& x) noexcept {
+    const float a=x[0]+x[1],b=x[0]-x[1],c=x[2]+x[3],d=x[2]-x[3];
+    x={(a+c)*.5f,(b+d)*.5f,(a-c)*.5f,(b-d)*.5f};
 }
-void Engine::reset()noexcept{convL.reset();convR.reset();}
 }
-namespace r7 {
-MotionEngine::MotionEngine(const Kernel& h,const Kernel& r,double fs,int maxBlock):
- main(h,fs,maxBlock),fluct(2,std::max(1,maxBlock)),increment(1.45/fs){
- if(r.size()>0){
-  double e=0;for(auto& c:r.ch)for(float v:c)e+=double(v)*v;
-  if(e>1e-15)fluctuating=std::make_unique<Engine>(r,fs,maxBlock);
- }
- // Measured MOD tone baseband median ~0.4 Hz, rather than an arbitrary high-rate chorus.
- amount.reset(fs,.05);amount.setCurrentAndTargetValue(1.f);prev=randomValue();next=randomValue();
+void Engine::Delay::prepare(float capacity) {
+    unsigned size=8;while(size<unsigned(std::ceil(capacity))+4u)size*=2;
+    buffer.assign(size,0.f);mask=size-1;pos=0;length=target=1;step=0;
 }
-float MotionEngine::randomValue()noexcept{
- rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;
- // uniform +/-sqrt(3) -> unit variance. Smoothstep interpolation reduces variance
- // by 26/35; restore it analytically so expected branch energy equals measured variance.
- return (float(rng>>8)*(2.f/16777215.f)-1.f)*2.009592f;
+void Engine::Delay::reset() noexcept {std::fill(buffer.begin(),buffer.end(),0.f);pos=0;length=target;step=0;}
+void Engine::Delay::configure(float samples,bool immediate) noexcept {
+    target=limit(std::round(samples),1.f,float(mask-2));
+    if(immediate){length=target;step=0;}
+    else step=(target-length)/controlPeriod;
 }
-float MotionEngine::nextEnvelope()noexcept{
- float t=float(phase);float s=t*t*(3-2*t);float g=prev+(next-prev)*s;
- phase+=increment;if(phase>=1.){phase-=1.;prev=next;next=randomValue();}
- return g;
+float Engine::Delay::read(float mod) noexcept {
+    if(step!=0){length+=step;if((step>0&&length>=target)||(step<0&&length<=target)){length=target;step=0;}}
+    const float d=limit(length+mod,mod==0?1.f:2.f,float(mask-3));
+    const auto whole=unsigned(d);const float frac=d-float(whole);
+    const float a=buffer[(pos-whole)&mask];
+    // At rest reads are integer, avoiding artificial HF loss. Linear reads
+    // are confined to modulation/parameter transitions.
+    if(frac==0)return a;
+    const float b=buffer[(pos-whole-1)&mask];
+    if(mod==0)return a+frac*(b-a);
+    // Four-point Lagrange interpolation for time-varying taps, reducing the
+    // artificial HF damping of a linear interpolator.
+    const float m=buffer[(pos-whole+1)&mask],c=buffer[(pos-whole-2)&mask];
+    const float t=frac;
+    return (-t*(t-1)*(t-2)/6)*m
+          + ((t+1)*(t-1)*(t-2)*.5f)*a
+          - ((t+1)*t*(t-2)*.5f)*b
+          + ((t+1)*t*(t-1)/6)*c;
 }
-void MotionEngine::process(const float* l,const float* r,int n,float* outL,float* outR,float enable)noexcept{
- enable=std::clamp(enable,0.f,1.f);if(first){amount.setCurrentAndTargetValue(enable);first=false;}else amount.setTargetValue(enable);int max=main.maxBlock();
- for(int i=0;i<n;i+=max){
-  int len=std::min(max,n-i);main.process(l+i,r+i,len,outL+i,outR+i);
-  if(fluctuating){
-   auto* a=fluct.getWritePointer(0);auto* b=fluct.getWritePointer(1);
-   fluctuating->process(l+i,r+i,len,a,b);
-   for(int j=0;j<len;++j){float q=nextEnvelope()*amount.getNextValue();outL[i+j]+=q*a[j];outR[i+j]+=q*b[j];}
-  }
- }
+void Engine::Delay::push(float x) noexcept {buffer[pos]=tiny(x);pos=(pos+1)&mask;}
+float Engine::Biquad::tick(float x) noexcept {
+    // Double-precision coefficient and state arithmetic keeps the narrow VLF
+    // filters well-conditioned even at 192 kHz.
+    const double y=b0*double(x)+z1;
+    z1=b1*double(x)-a1*y+z2;z2=b2*double(x)-a2*y;
+    if(std::abs(z1)<1.e-23)z1=0;
+    if(std::abs(z2)<1.e-23)z2=0;
+    return static_cast<float>(y);
 }
-void MotionEngine::reset()noexcept{
- main.reset();if(fluctuating)fluctuating->reset();rng=0x81bad95du;phase=0;prev=randomValue();next=randomValue();
- amount.setCurrentAndTargetValue(amount.getTargetValue());first=true;
+void Engine::Biquad::lowpass(float hz,float rate) noexcept {
+    if(hz>=rate*.48f){b0=1;b1=b2=a1=a2=0;return;}
+    const double w=2*pi64*double(limit(hz,5.f,rate*.48f))/double(rate),c=std::cos(w),a=std::sin(w)*.7071067811865476,den=1+a;
+    b0=(1-c)*.5f/den;b1=2*b0;b2=b0;a1=-2*c/den;a2=(1-a)/den;
+}
+void Engine::Biquad::highpass(float hz,float rate) noexcept {
+    const double w=2*pi64*double(limit(hz,5.f,rate*.48f))/double(rate),c=std::cos(w),a=std::sin(w)*.7071067811865476,den=1+a;
+    b0=(1+c)*.5f/den;b1=-2*b0;b2=b0;a1=-2*c/den;a2=(1-a)/den;
+}
+void Engine::Biquad::onePoleLP(float hz,float rate) noexcept {
+    if(hz>=rate*.48f){b0=1;b1=b2=a1=a2=0;return;}
+    const double k=std::tan(pi64*double(limit(hz,5.f,rate*.48f))/double(rate));
+    b0=b1=k/(1+k);b2=a2=0;a1=(k-1)/(k+1);
+}
+void Engine::Biquad::peak(float hz,float gainDb,float q,float rate) noexcept {
+    if(hz>=rate*.48f||std::abs(gainDb)<.0001f){b0=1;b1=b2=a1=a2=0;return;}
+    const double w=2*pi64*double(hz)/double(rate),A=std::pow(10.,double(gainDb)/40.),alpha=std::sin(w)/(2*double(q)),den=1+alpha/A;
+    b0=(1+alpha*A)/den;b1=-2*std::cos(w)/den;b2=(1-alpha*A)/den;a1=b1;a2=(1-alpha/A)/den;
+}
+void Engine::Scatter::prepare(float rate,int s) {seed=s;for(auto& stage:d)for(auto& line:stage)line.prepare(rate*.15f);}
+void Engine::Scatter::reset() noexcept {for(auto& stage:d)for(auto& line:stage)line.reset();}
+void Engine::Scatter::configure(float rate,float timeMs,float spread,bool immediate) noexcept {
+    for(int s=0;s<stages;++s) for(int i=0;i<scatter;++i) {
+        float u=randomUnit(unsigned(seed*113+s*17+i*5+13));
+        const float ratio=.1f+1.8f*u;
+        const float ms=timeMs*(1.f+spread*(ratio-1.f))*(.81f+.19f*s);
+        d[s][i].configure(rate*.001f*std::max(.15f,ms),immediate);
+    }
+}
+float Engine::Scatter::tick(float x) noexcept {
+    // Three 4-port orthogonal propagation stages: finite physical delays,
+    // not an array of measured impulse amplitudes.
+    std::array<float,4> v{x*.5f,x*.5f,-x*.5f,x*.5f};
+    for(auto& stage:d){
+        for(int i=0;i<scatter;++i)v[i]=stage[i].tick(v[i]);
+        scatter4(v);
+    }
+    return (v[0]-v[1]+v[2]+v[3])*.5f;
+}
+void Engine::Network::prepare(float rate,int s) {
+    seed=s;excite.prepare(rate,s+100);onset.prepare(rate*.15f);
+    for(int i=0;i<lines;++i){
+        delay[i].prepare(rate*.12f);
+        inputSign[i]=sign(unsigned(s*31+i+13))*invSqrt8;
+        outputSign[i]=sign(unsigned(s*151+i*17+7))*invSqrt8;
+    }
+}
+void Engine::Network::reset() noexcept {
+    excite.reset();onset.reset();
+    for(int i=0;i<lines;++i){delay[i].reset();lo[i]=hi[i]=0;phase[i]=twoPi*randomUnit(unsigned(seed*313+i*53));}
+}
+void Engine::Network::configure(float rate,float t60,float lMult,float hMult,float lCross,float hCross,
+                               float scaleMs,float spread,float diffuseMs,float leadMs,float density,
+                               float modMs,float modRate,bool immediate,float directMix) noexcept {
+    direct=directMix;
+    onset.configure(rate*.001f*leadMs,immediate);
+    excite.configure(rate,diffuseMs,spread,immediate);
+    lowPole=pole(lCross,rate);highPole=pole(hCross,rate);
+    // Pair rotations form an orthogonal butterfly; at low density, energy
+    // mixes more slowly, without disabling any recursive path.
+    const float angle=.12f+.66539816f*density;
+    cosAngle=std::cos(angle);sinAngle=std::sin(angle);
+    for(int i=0;i<lines;++i) {
+        const float ratio=.53f+1.05f*randomUnit(unsigned(seed*911+i*67+9));
+        const float samples=std::max(2.f,std::round(rate*.001f*scaleMs*ratio));
+        delay[i].configure(samples,immediate);
+        const float period=samples/rate;
+        gMid[i]=std::exp(-log60*period/t60);
+        gLow[i]=std::exp(-log60*period/(t60*lMult));
+        highRatio[i]=std::exp(-log60*period/t60*(1/hMult-1));
+        phaseInc[i]=twoPi*modRate*(.65f+.8f*randomUnit(unsigned(seed*229+i*41)))/rate;
+        depth[i]=rate*.001f*modMs*(.45f+.55f*randomUnit(unsigned(seed*59+i*19+2)));
+    }
+}
+void Engine::Network::read(std::array<float,lines>& out,float moving) noexcept {
+    for(int i=0;i<lines;++i){
+        float offset=0;
+        if(depth[i]>0&&moving>0)offset=std::sin(phase[i])*depth[i]*moving;
+        phase[i]+=phaseInc[i];if(phase[i]>=twoPi)phase[i]-=twoPi;
+        out[i]=delay[i].read(offset);
+    }
+}
+float Engine::Network::write(float x,std::array<float,lines>& field) noexcept {
+    float out=0;
+    for(int i=0;i<lines;++i) {
+        out+=field[i]*outputSign[i];
+        // Complementary one-pole shelves are bounded for positive gains.
+        // HF multiplier never boosts, making max(gMid,gLow,gHigh)<1.
+        float z=field[i];lo[i]=tiny((1-lowPole)*z+lowPole*lo[i]);
+        z=gMid[i]*z+(gLow[i]-gMid[i])*lo[i];
+        hi[i]=tiny((1-highPole)*z+highPole*hi[i]);
+        field[i]=z*(highRatio[i])+hi[i]*(1-highRatio[i]);
+    }
+    for(int stride=1;stride<lines;stride*=2)
+        for(int start=0;start<lines;start+=2*stride)
+            for(int i=0;i<stride;++i)rotate(field[start+i],field[start+i+stride],cosAngle,sinAngle);
+    const float z=onset.tick(x);x=excite.tick(z)+direct*z;
+    for(int i=0;i<lines;++i)delay[i].push(field[i]+inputSign[i]*x);
+    return out;
+}
+void Engine::prepare(double rate,const Params& initial) {
+    if(!std::isfinite(rate)||rate<8000||rate>384000)throw std::invalid_argument("Unsupported sample rate");
+    fs=float(rate);prepared=false;
+    for(int i=0;i<4;++i){early[i].prepare(fs,11+i*17);late[i].prepare(fs,101+i*29);}
+    for(int i=0;i<2;++i){vlf[i].prepare(fs,251+i*101);predelay[i].prepare(fs*.505f);}
+    for(auto& voice:voices)voice.d.prepare(fs*1.12f);
+    setParams(initial);current=wanted;
+    update(true);prepared=true;reset();
+}
+void Engine::setParams(const Params& p) noexcept {
+    for(int i=0;i<Count;++i)wanted[i]=std::isfinite(p[i])?limit(p[i],descriptors[i].min,descriptors[i].max):descriptors[i].initial;
+}
+void Engine::reset() noexcept {
+    if(!prepared)return;
+    current=wanted;update(true);untilControl=0;first=true;motion=1;
+    for(auto& n:early)n.reset();
+    for(auto& n:late)n.reset();
+    for(auto& n:vlf)n.reset();
+    for(int i=0;i<8;++i){voices[i].d.reset();voices[i].filter.reset();voices[i].phase=twoPi*randomUnit(431+i*61);}
+    for(int i=0;i<2;++i){
+        predelay[i].reset();earlyLP[i].reset();lateLP[i].reset();earlyHP[i].reset();lateHP[i].reset();vlfInLP[i].reset();vlfOutLP[i].reset();vlfHP[i].reset();
+        for(auto& b:earlyEQ[i])b.reset();
+        for(auto& b:lateEQ[i])b.reset();
+        earlyRolloff[i].reset();for(auto& b:lateRolloff[i])b.reset();
+    }
+}
+void Engine::update(bool immediate) noexcept {
+    if(!immediate){
+        const float t=1-std::exp(-float(controlPeriod)/(fs*.05f));
+        for(int i=0;i<Count;++i){float d=wanted[i]-current[i];current[i]=std::abs(d)<.0001f?wanted[i]:current[i]+t*d;}
+    }
+    const auto& p=current;
+    const float size=p[Size],diff=p[Diff]*.1f,dens=p[Dens]*.1f,rt=p[RT];
+    const int ep=std::min(30,int(p[ESelect]));const float frac=p[ESelect]-float(ep);
+    const auto& a=tuning.earlyProfiles[ep];const auto& b=tuning.earlyProfiles[ep+1];
+    auto lerp=[&](float x,float y){return x+(y-x)*frac;};
+    const float earlyTime=lerp(a.rt,b.rt);
+    float shape=.78f+.017f*size;
+    float rtShape=limit(std::pow(rt*.5f,.35f),.43f,2.0f);
+    float lateDiffuse=tuning.lateScatterMs*shape*rtShape*(1.12f-.24f*diff);
+    const float lateLine=tuning.lateLineMs*shape;
+    // V1's HF/LF control affects decay, not only the output equalizer.
+    const float hf=limit(.45f+.55f*(p[HF]-.60f)/.4f,.45f,1.f);
+    const float hfCross=p[HFC]*limit(.15f*std::pow(10.f,(p[HF]-.2f)/.4f),.15f,2.5f);
+    const float lf=p[LF]>=1?1+.30f*std::log2(p[LF]):.40f+.60f*(p[LF]-.2f)/.8f;
+    for(int i=0;i<4;++i) {
+        early[i].configure(fs,earlyTime,1,1,250,4000,lerp(a.delayMs,b.delayMs),
+            .78f,lerp(a.scatterMs,b.scatterMs),lerp(a.leadMs,b.leadMs),.91f,.018f,.38f,immediate,.14f);
+        // The measured V1 late high-band field is nearly repeatable when
+        // modulation is off. No deep chorus; moving delay is intentionally tiny.
+        float mod=p[Mod]<-.5f?0:.0015f+.0015f*(p[Mod]+1);
+        late[i].configure(fs,rt*tuning.lateRtScale,lf,hf,p[LFC],hfCross,
+            lateLine,.83f,lateDiffuse,tuning.lateLeadMs,.22f+.78f*dens,mod,.31f,immediate,.105f);
+    }
+    for(int i=0;i<2;++i){
+        float vRt=tuning.vlfRt*std::pow(rt*.5f,.35f);
+        vlf[i].configure(fs,limit(vRt,.16f,3.f),1,1,100,400,14.f*std::pow(rt*.5f,.12f),.8f,1.2f,1.5f,.8f,.65f,.37f,immediate,.2f);
+        predelay[i].configure(std::max(1.f,fs*.001f*p[Pre]),immediate);
+        earlyHP[i].highpass(110.f,fs);lateHP[i].highpass(100.f,fs);
+        earlyLP[i].lowpass(20000.f,fs);lateLP[i].lowpass(22000.f,fs);
+        // V1 measured Rolloff is substantially steeper than Early Rolloff:
+        // three one-pole sections vs one. Full opens the added filter.
+        const float er=p[ERoll]>=22399.f?fs:p[ERoll]/std::sqrt(std::max(.01f,1-p[ERoll]/22400.f));
+        const float lr=p[Roll]>=27999.f?fs:.78f*p[Roll]/std::sqrt(std::max(.01f,1-p[Roll]/28000.f));
+        earlyRolloff[i].onePoleLP(er,fs);
+        for(auto& b:lateRolloff[i])b.onePoleLP(lr,fs);
+        vlfInLP[i].lowpass(tuning.vlfCutoff,fs);vlfOutLP[i].lowpass(tuning.vlfCutoff,fs);
+        if(tuning.vlfHighpass>0)vlfHP[i].highpass(tuning.vlfHighpass,fs);else {vlfHP[i].b0=1;vlfHP[i].b1=vlfHP[i].b2=vlfHP[i].a1=vlfHP[i].a2=0;}
+        for(int k=0;k<9;++k){earlyEQ[i][k].peak(calibration::eqFreq[k],tuning.earlyEq[k],1.4f,fs);lateEQ[i][k].peak(calibration::eqFreq[k],tuning.lateEq[k],1.4f,fs);}
+    }
+    for(int i=0;i<8;++i){
+        auto& v=voices[i];const float range=65.f;
+        const float offset=(float(i)/7.f-.5f)*range+2.f*(randomUnit(23u+91u*i)-.5f);
+        v.d.configure(fs*.001f*(p[DTime]+offset),immediate);
+        v.filter.lowpass(std::min(22000.f,p[Roll]),fs);
+        v.depth=p[DMod]<-.5f?0:fs*.001f*(.08f+.12f*(p[DMod]+1))*(.6f+.4f*randomUnit(91u+i*53u));
+        v.inc=twoPi*(.17f+.037f*i+.016f*std::max(0.f,p[DMod]))/fs;
+    }
+    eGain=level(p[EMix])*lerp(a.gain,b.gain);
+    const float rtPoints[]={.2f,.5f,2.f,8.f,30.f};
+    int rti=0;while(rti<3&&rt>rtPoints[rti+1])++rti;
+    const float rtT=std::log(rt/rtPoints[rti])/std::log(rtPoints[rti+1]/rtPoints[rti]);
+    const float rtCorrection=tuning.rtGainDb[rti]+rtT*(tuning.rtGainDb[rti+1]-tuning.rtGainDb[rti]);
+    lGain=level(p[LMix])*tuning.lateGain*std::pow(rt*.5f,-.14f)*db(rtCorrection+tuning.sizeGainDb*(size-12.f)/18.f);
+    const float ve=level(p[EMix])*tuning.earlyVlfGain,vl=level(p[LMix])*tuning.lateVlfGain;
+    vGain=db(p[VLF])*std::sqrt(std::max(0.f,ve*ve+vl*vl-tuning.vlfMixCoupling*ve*vl));
+    delayGain=p[DLevel]<=-59.9f?0:db(p[DLevel]);
+}
+void Engine::couple(std::array<float,lines>& a,std::array<float,lines>& b,float angle) noexcept {
+    // Constant-angle lossless inter-component mixing. The exact hardware
+    // cross-coupling is not published. This acts on paths sharing a source.
+    const float c=std::sqrt(1-angle*angle);for(int i=0;i<lines;++i)rotate(a[i],b[i],c,angle);
+}
+void Engine::process(const float* l,const float* r,int n,float* ol,float* orr,float motionEnabled) noexcept {
+    if(!prepared){std::fill_n(ol,n,0.f);std::fill_n(orr,n,0.f);return;}
+    motionEnabled=limit(motionEnabled,0,1);
+    if(first){current=wanted;update(true);motion=motionEnabled;first=false;}
+    const float mStep=1/(fs*.025f);
+    for(int s=0;s<n;++s){
+        if(untilControl<=0){if(current!=wanted)update(false);untilControl=controlPeriod;}
+        --untilControl;
+        motion+=limit(motionEnabled-motion,-mStep,mStep);
+        // Separate stereo excitations. Delay voices feed the late field only.
+        float in[2]={std::isfinite(l[s])?l[s]:0.f,std::isfinite(r[s])?r[s]:0.f};
+        float lateIn[2]={predelay[0].tick(in[0]),predelay[1].tick(in[1])};
+        // zero predelay uses direct samples, not the minimum delay-line tap
+        if(current[Pre]<.5f){lateIn[0]=in[0];lateIn[1]=in[1];}
+        float extra[2]{};
+        for(int i=0;i<8;++i) {
+            auto& v=voices[i];const float x=v.filter.tick(lateIn[i%2]);
+            const float mod=v.depth>0?std::sin(v.phase)*v.depth*motion:0;
+            v.phase+=v.inc;if(v.phase>=twoPi)v.phase-=twoPi;
+            const float y=v.d.tick(x,mod);
+            extra[(i/2)%2]+=sign(unsigned(i*37+5))*.5f*y;
+        }
+        for(int i=0;i<2;++i)lateIn[i]+=delayGain*extra[i];
+        std::array<std::array<float,lines>,4> ef{},lf{};
+        for(int i=0;i<4;++i){early[i].read(ef[i],motion);late[i].read(lf[i],motion);}
+        couple(ef[0],ef[1],.055f);couple(ef[2],ef[3],.055f);
+        couple(lf[0],lf[1],.08f);couple(lf[2],lf[3],.08f);
+        float e[2]{},tail[2]{};
+        for(int i=0;i<4;++i){
+            e[i%2]+=early[i].write(in[i/2],ef[i]);
+            tail[i%2]+=late[i].write(lateIn[i/2],lf[i]);
+        }
+        std::array<float,lines> v0{},v1{};vlf[0].read(v0,motion);vlf[1].read(v1,motion);couple(v0,v1,.09f);
+        float bass[2]={vlf[0].write(vlfInLP[0].tick((in[0]+in[1])*.70710678f),v0),
+                       vlf[1].write(vlfInLP[1].tick((in[0]-in[1])*.70710678f),v1)};
+        for(int i=0;i<2;++i){
+            e[i]=earlyLP[i].tick(earlyHP[i].tick(e[i]));tail[i]=lateLP[i].tick(lateHP[i].tick(tail[i]));
+            for(int j=0;j<9;++j){e[i]=earlyEQ[i][j].tick(e[i]);tail[i]=lateEQ[i][j].tick(tail[i]);}
+            e[i]=earlyRolloff[i].tick(e[i]);
+            for(auto& filter:lateRolloff[i])tail[i]=filter.tick(tail[i]);
+            bass[i]=vlfHP[i].tick(vlfOutLP[i].tick(bass[i]));
+        }
+        ol[s]=eGain*e[0]+lGain*tail[0]+vGain*bass[0];
+        orr[s]=eGain*e[1]+lGain*tail[1]+vGain*bass[1];
+    }
 }
 }

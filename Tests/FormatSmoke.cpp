@@ -16,6 +16,7 @@ int main(int argc, char** argv)
     plugin->setNonRealtime(true);
     plugin->setRateAndBufferSizeDetails(48000, 127);
     plugin->prepareToPlay(48000, 127);
+    if (plugin->getLatencySamples()!=0) return 7;
     double energy[2]{};
     juce::AudioBuffer<float> block(2, 127);
     juce::MidiBuffer midi;

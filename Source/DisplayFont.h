@@ -69,5 +69,8 @@ case '-':return {0,0,0,31,0,0,0};
 case '+':return {0,0,4,4,31,4,4};
 case '%':return {17,2,4,8,16,17,0};
 case ':':return {0,6,6,0,6,6,0};
+case '*':return {0,21,14,31,14,21,0};
+case '&':return {12,18,20,8,21,18,13};
+case '/':return {1,2,2,4,8,8,16};
 case '?':return {14,17,1,2,4,0,4};
 default:return {};}}
