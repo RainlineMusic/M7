@@ -52,8 +52,12 @@ constexpr int stepBank(int program,int delta) noexcept {
     const int count=int(banks.size());
     return banks[static_cast<size_t>(wrapIndex(bankForProgram(program)+delta%count,count))].first;
 }
-// Preserve the asymmetric dB range and extremes, with unity exactly at noon.
+// JUCE normalises and denormalises the 0.1 dB parameter. The float
+// round-trip (including fused arithmetic on ARM) may leave a tiny residual
+// near unity. Snap only this sub-step numerical noise, not an actual gain step.
+inline constexpr float unityToleranceDb=0.0001f;
 constexpr float inputIndicatorDegrees(float db) noexcept {
+    if(db>=-unityToleranceDb&&db<=unityToleranceDb)return 0.f;
     return db<0 ? (db<-24.f?-24.f:db)*(135.f/24.f) : (db>12.f?12.f:db)*(135.f/12.f);
 }
 }

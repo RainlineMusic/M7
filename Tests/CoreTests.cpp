@@ -33,6 +33,8 @@ int main(){
  try{
   require(totalPrograms==155,"program count changed");
   require(inputIndicatorDegrees(-24)==-135&&inputIndicatorDegrees(0)==0&&inputIndicatorDegrees(12)==135,"input indicator range");
+  require(inputIndicatorDegrees(0.0000038f)==0&&inputIndicatorDegrees(-0.0000038f)==0,"unity float round-trip");
+  require(inputIndicatorDegrees(-.1f)<0&&inputIndicatorDegrees(.1f)>0,"nonzero input steps");
   for(int i=0;i<int(banks.size());++i){
    const auto& b=banks[static_cast<size_t>(i)];
    require(stepPreset(b.first,-1)==b.first+b.count-1,"preset previous wrap");

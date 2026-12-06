@@ -2,6 +2,7 @@
 #include "../Source/PluginEditor.h"
 #include <iostream>
 #include <cmath>
+#include <iomanip>
 static void check(bool result,const char* msg){if(!result)throw std::runtime_error(msg);}
 int main(int argc,char** argv){
  try{
@@ -63,7 +64,18 @@ int main(int argc,char** argv){
   check(p.getCurrentProgram()==h.first,"PROG did not cancel pending program");
   press("prev");press("enter");check(p.getCurrentProgram()==0,"bank wrap to Lab failed");
   check(ed->findChildWithID("display")!=nullptr,"preset browser hit target missing");
-  check(r7::inputIndicatorDegrees(p.value("input"))==0.f,"unity indicator is not at noon");
+  const float inputDb=p.value("input");
+  std::cout<<"Unity gain parameter "<<std::setprecision(10)<<inputDb<<" dB, indicator "<<r7::inputIndicatorDegrees(inputDb)<<" degrees\n";
+  check(std::abs(inputDb)<=r7::unityToleranceDb,"input gain is not unity after register/program recall");
+  check(r7::inputIndicatorDegrees(inputDb)==0.f,"unity indicator is not at noon");
+  // Verify the actual JUCE parameter round trip at the nearest nonzero steps.
+  for(float db:{-0.1f,0.1f}){
+   p.setValue("input",db);
+   check(std::abs(p.value("input")-db)<r7::unityToleranceDb,"input gain step lost");
+   check(db*r7::inputIndicatorDegrees(p.value("input"))>0.f,"nonzero input indicator was snapped");
+  }
+  p.setValue("input",0.f);
+  check(std::abs(p.value("input"))<=r7::unityToleranceDb&&r7::inputIndicatorDegrees(p.value("input"))==0.f,"input unity restoration");
   auto browser=dynamic_cast<R7Editor*>(ed.get())->createPresetBrowserContent();
   auto* bl=dynamic_cast<juce::ListBox*>(browser->findChildWithID("preset-banks"));
   auto* ps=dynamic_cast<juce::ListBox*>(browser->findChildWithID("preset-programs"));

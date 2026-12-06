@@ -1,4 +1,4 @@
-# Rainline R7 v0.2.0 — algorithmic research build
+# Rainline R7 v0.2.1 — algorithmic research build
 
 An independent C++ algorithmic reverb research implementation based on public
 functional descriptions of the M7 V1 and the Rainline hardware measurements.
@@ -33,7 +33,7 @@ topology recovery or phase-identical emulation.
   latency is zero (wet propagation/predelay is part of the reverb).
 - All 19 original DSP parameter IDs, 148 V1 programs and seven lab programs
   retained. JUCE editor, APVTS state and register storage retained. The sound of
-  a legacy v0.1.1 session will change on loading v0.2.0.
+  a legacy v0.1.1 session will change on loading v0.2.1.
 
 The 4+4+2 structure is a published simplified description; the use of 8-line
 networks, the exact matrices, secondary paths, filter coefficients and coupling
