@@ -181,15 +181,15 @@ void R7Editor::resized(){
  if(plate.isValid())g.drawImage(plate,getLocalBounds().toFloat());
  // Cover the former tap switch with a neighbouring clean panel patch.
  if(plate.isValid()){
-  g.drawImage(plate,int(1635*sx),int(127*sy),int(80*sx),int(58*sy),int(1500*2),int(125*2),160,116);
+  g.drawImage(plate,int(1638*sx),int(108*sy),int(76*sx),int(78*sy),int(1600*2),int(108*2),76,156);
   g.drawImage(plate,int(1733*sx),int(127*sy),int(54*sx),int(54*sy),int(1733*2),int(54*2),108,108);
  }
  // Distinctive, subtle fine wear only on the four panel surfaces.
  juce::Random grain(715);
- for(int i=0;i<2400;++i){
+ for(int i=0;i<6000;++i){
   const float x=90.f+grain.nextFloat()*1775.f,y=28.f+grain.nextFloat()*165.f;
-  if((x>330&&x<940)||(x>170&&x<275)||(x>980&&x<1100)||(x>1120&&x<1300)||(x>1320&&x<1650)||(x>1710&&x<1810))continue;
-  g.setColour(juce::Colours::white.withAlpha(.025f+grain.nextFloat()*.035f));
+  if((x>365&&x<835&&y>58&&y<175)||(x>170&&x<275)||(x>980&&x<1100)||(x>1120&&x<1300)||(x>1320&&x<1650)||(x>1710&&x<1810))continue;
+  g.setColour(juce::Colours::white.withAlpha(.045f+grain.nextFloat()*.05f));
   g.fillRect(x*sx,y*sy,(.5f+grain.nextFloat()*2.f)*sx,.48f*sy);
  }
  g.setColour(juce::Colour(0xffd5d5d2));g.setFont(juce::FontOptions(30.f*sx));
