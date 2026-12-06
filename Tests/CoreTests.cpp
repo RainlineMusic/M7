@@ -1,4 +1,5 @@
 #include "../Source/Engine.h"
+#include "../Source/FactoryPrograms.h"
 #include <iostream>
 #include <stdexcept>
 #include <cmath>
@@ -52,6 +53,20 @@ int main(int argc,char**argv){
    for(auto& c:z.ir.ch)for(float x:c)require(std::isfinite(x),"bad mapped output");
    std::cout<<"Combination "<<k<<" frames "<<z.ir.size()<<"\n";
   }
+  for(const auto& preset:r7::factoryPrograms){
+   for(bool motion:{false,true}){
+    auto model=b.build(preset.params,motion);
+    require(model.ir.size()>0,"empty factory kernel");
+    double energy=0;
+    for(const auto& channel:model.ir.ch)for(float sample:channel){
+     require(std::isfinite(sample),"non-finite factory kernel");
+     energy+=double(sample)*sample;
+    }
+    if(!motion&&!(energy>1e-10&&energy<100.0))
+     throw std::runtime_error(std::string("factory kernel energy: ")+preset.name);
+   }
+  }
+  std::cout<<"Verified "<<std::size(r7::factoryPrograms)<<" factory kernels and motion fields\n";
   std::cout<<"PASS\n";return 0;
  }catch(const std::exception&e){std::cerr<<"FAIL: "<<e.what()<<"\n";return 1;}
 }

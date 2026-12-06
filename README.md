@@ -4,7 +4,7 @@
 
 ## Состав
 
-В корне проекта рядом с CMakeLists.txt должны находиться `Source/`, `Assets/` и `Bank/`. Банк нужен для обработки; без него плагин пропускает сухой сигнал и сообщает о проблеме.
+Самый большой файл RT30 хранится в шести частях `BankParts/` и автоматически восстанавливается при CMake-конфигурации с проверкой SHA-256. В корне проекта рядом с CMakeLists.txt должны находиться `Source/`, `Assets/` и `Bank/`. Банк нужен для обработки; без него плагин пропускает сухой сигнал и сообщает о проблеме.
 
 - `Source/Model.*` — банк, выбор измеренного состояния, расчёт смешанных и промежуточных состояний, True Stereo.
 - `Source/Engine.*` — четыре канала длинной partitioned FIR-свёртки JUCE без нормализации и обрезки первого прихода; дополнительное измерительное поле движения.
@@ -58,7 +58,7 @@ python Tools/unpack.py /path/to/five/audio-archives ./measurements
 python Tools/build_bank.py ./measurements ./Bank ./Analysis
 python Tools/build_motion.py ./measurements ./Bank ./Analysis
 python Tools/build_excitation.py ./Bank ./Analysis/delay_holdout.csv
-python Tools/verify_bank.py ./Bank
+python Tools/verify_bank.py ./Bank --write
 python Tools/analyze_multitone.py ./measurements ./Analysis/multitone.csv
 python Tools/analyze_decay.py ./measurements ./Bank ./Analysis
 ```

@@ -5,3 +5,6 @@ __pycache__/
 measurements/
 Analysis/Listening/
 .DS_Store
+
+# Reconstructed from BankParts/ during CMake configuration
+Bank/a006.r7ir

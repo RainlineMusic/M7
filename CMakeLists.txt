@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 project(RainlineR7 VERSION 0.1.1 LANGUAGES C CXX)
+include(Tools/restore_bank.cmake)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(JUCE_DIR "" CACHE PATH "Local JUCE 8.0.12 source directory; leave empty to FetchContent")

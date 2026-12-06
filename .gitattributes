@@ -1,3 +1,6 @@
+* text=auto
 *.r7ir binary
 *.png binary
-* text=auto
+Bank/manifest.tsv text eol=lf
+Bank/SHA256SUMS text eol=lf
+BankParts/* binary

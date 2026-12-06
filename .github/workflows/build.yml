@@ -19,6 +19,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Restore measured bank
+        run: cmake -P Tools/restore_bank.cmake
       - name: Verify measured bank
         run: python Tools/verify_bank.py Bank
       - name: Configure macOS universal

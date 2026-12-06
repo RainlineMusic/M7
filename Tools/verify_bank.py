@@ -4,6 +4,10 @@ import sys
 from pathlib import Path
 
 root = Path(sys.argv[1])
+if len(sys.argv) == 3 and sys.argv[2] == '--write':
+    files = [root / 'manifest.tsv', *sorted(root.glob('*.r7ir'))]
+    (root / 'SHA256SUMS').write_text(''.join(
+        f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n' for p in files))
 expected = {}
 for line in (root / 'SHA256SUMS').read_text().splitlines():
     digest, filename = line.split('  ', 1)
