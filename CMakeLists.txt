@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(RainlineR7 VERSION 0.2.1 LANGUAGES C CXX)
+project(RainlineR7 VERSION 0.3.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 option(R7_DSP_ONLY "Build standalone standard C++ DSP tools without JUCE" OFF)
@@ -33,7 +33,7 @@ endif()
 juce_add_plugin(RainlineR7
   COMPANY_NAME "Rainline Music" BUNDLE_ID "com.rainlinemusic.r7"
   PLUGIN_MANUFACTURER_CODE Rnln PLUGIN_CODE Rv07
-  PRODUCT_NAME "Rainline R7" FORMATS ${formats}
+  PRODUCT_NAME "R7 Verb" FORMATS ${formats}
   VST3_CATEGORIES Fx Reverb
   AU_MAIN_TYPE kAudioUnitType_Effect
   IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE

@@ -36,7 +36,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$HOME/Library/Audio/Plug-Ins/Components"
-          cp -R "build/RainlineR7_artefacts/Release/AU/Rainline R7.component" "$HOME/Library/Audio/Plug-Ins/Components/"
+          cp -R "build/RainlineR7_artefacts/Release/AU/R7 Verb.component" "$HOME/Library/Audio/Plug-Ins/Components/"
           killall -9 AudioComponentRegistrar || true
           auval -v aufx Rv07 Rnln
       - name: Package macOS

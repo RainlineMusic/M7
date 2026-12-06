@@ -26,6 +26,17 @@ static double energy(const Field& a,int first=0,int last=-1){
   require(std::isfinite(c[i]),"nonfinite output");e+=double(c[i])*c[i];
  }return e;
 }
+static double bandEnergy(const Field& field,double center,double sampleRate){
+ // Constant-Q bandpass used for a broad spectral regression, not a null test.
+ const double pi=3.141592653589793, w=2*pi*center/sampleRate;
+ const double beta=std::tan(w/(2*1.4)),gain=1/(1+beta);
+ const double b0=1-gain,a1=-2*gain*std::cos(w),a2=2*gain-1;
+ double total=0;
+ for(const auto& ch:field){double x1=0,x2=0,y1=0,y2=0;
+  for(float x:ch){double y=b0*(x-x2)-a1*y1-a2*y2;total+=y*y;x2=x1;x1=x;y2=y1;y1=y;}
+ }
+ return total;
+}
 static double difference(const Field& a,const Field& b,int first=0,int last=-1){
  double e=0;for(int c=0;c<2;++c)for(int i=first;i<(last<0?int(a[c].size()):std::min(last,int(a[c].size())));++i){double d=double(a[c][i])-b[c][i];e+=d*d;}return e;
 }
@@ -43,6 +54,7 @@ int main(){
    require(stepBank(b.first,-1)==banks[static_cast<size_t>((i+int(banks.size())-1)%int(banks.size()))].first,"prev bank");
   }
   auto p=defaults();const auto start=std::chrono::steady_clock::now();
+  double rateEnergy=0;
   for(int fs:{44100,48000,88200,96000,192000}){
    for(int side:{0,1}){
     auto a=render(p,fs,fs,side,127);
@@ -52,9 +64,21 @@ int main(){
      double sum=0;for(float x:a[c]){require(std::isfinite(x),"nonfinite");sum+=double(x)*x;}
      require(sum>1e-7&&sum<10,"missing stereo route or unstable gain");
     }
-    std::cout<<fs<<" Hz input "<<side<<" energy "<<energy(a)<<" block invariant\n";
+    const double measured=energy(a);
+    if(side==0){if(rateEnergy==0)rateEnergy=measured;else require(measured/rateEnergy>.65&&measured/rateEnergy<1.55,"sample-rate dependent output level");}
+    std::cout<<fs<<" Hz input "<<side<<" energy "<<measured<<" block invariant\n";
    }
   }
+  // Deep Stone: compare isolated late-field high/mid balance against a broad
+  // tolerance around the legacy reference. This detects the prior HF collapse.
+  const auto found=std::find_if(std::begin(factoryPrograms),std::end(factoryPrograms),
+    [](const FactoryProgram& x){return sameText(x.bank,"Rooms")&&x.slot==7;});
+  require(found!=std::end(factoryPrograms),"Deep Stone missing");
+  auto room=found->params;room[EMix]=0;room[LMix]=20;
+  auto roomIR=render(room,48000,96000,0,257,1);
+  const double tilt=10*std::log10(bandEnergy(roomIR,8000,48000)/bandEnergy(roomIR,1000,48000));
+  require(tilt>0&&tilt<8,"Deep Stone late field HF balance regression");
+  std::cout<<"Deep Stone 8k/1k late-field tilt "<<tilt<<" dB\n";
   const int fs=48000,n=fs*2;
   // True stereo: L and R excitations have different four paths.
   auto a=render(p,fs,n,0),b=render(p,fs,n,1);

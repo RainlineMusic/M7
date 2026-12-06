@@ -2,6 +2,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "Engine.h"
 #include "FactoryPrograms.h"
+#include "ProgramNavigation.h"
 #include <atomic>
 #include <memory>
 class R7Processor final:public juce::AudioProcessor {
@@ -12,7 +13,7 @@ public:
  bool isBusesLayoutSupported(const BusesLayout&)const override;
  juce::AudioProcessorEditor* createEditor()override;
  bool hasEditor()const override{return true;}
- const juce::String getName()const override{return "Rainline R7";}
+ const juce::String getName()const override{return "R7 Verb";}
  bool acceptsMidi()const override{return false;}bool producesMidi()const override{return false;}bool isMidiEffect()const override{return false;}
  double getTailLengthSeconds()const override{return 54.;}
  int getNumPrograms()override{return programCount;}int getCurrentProgram()override{return currentProgram.load();}
@@ -24,6 +25,8 @@ public:
  void setValue(const char*,float);
  float value(const char*)const;
  void loadProgram(int);void saveRegister(int);void recallRegister(int);
+ int bankSelection(int bank) const noexcept;
+ void rememberProgram(int program) noexcept;
  static constexpr int programCount=7+int(std::size(r7::factoryPrograms));
  static const char* programName(int index);
  std::atomic<float> meterL{0},meterR{0};
@@ -31,6 +34,7 @@ public:
  std::atomic<int> modelStatus{0};
 private:
  std::atomic<int> currentProgram{0};
+ std::array<std::atomic<int>,r7::banks.size()> rememberedPrograms{};
  std::array<std::atomic<float>*,r7::Count> param{};
  std::atomic<float>* inGain{};std::atomic<float>* wet{};std::atomic<float>* power{};std::atomic<float>* motion{};
  std::unique_ptr<r7::Engine> engine;

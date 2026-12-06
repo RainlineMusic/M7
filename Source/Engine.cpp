@@ -78,6 +78,18 @@ void Engine::Biquad::onePoleLP(float hz,float rate) noexcept {
     const double k=std::tan(pi64*double(limit(hz,5.f,rate*.48f))/double(rate));
     b0=b1=k/(1+k);b2=a2=0;a1=(k-1)/(k+1);
 }
+void Engine::Biquad::relativePole(float fromHz,float toHz,float rate) noexcept {
+    // Matched-z pole ratio, unity at DC. The open reference is finite (28 kHz).
+    // Using physical pole frequencies avoids the bilinear zero at Nyquist.
+    const double a=std::exp(-2*pi64*double(fromHz)/rate),b=std::exp(-2*pi64*double(toHz)/rate);
+    const double g=(1-b)/(1-a);
+    b0=g;b1=-g*a;b2=a2=0;a1=-b;
+}
+void Engine::Biquad::blendWithIdentity(float weight) noexcept {
+    // Parallel dry/filter interpolation in the same first-order section.
+    // In particular, weight=0 is exactly unity, not a stale filter state.
+    b0=1+weight*(b0-1);b1=a1+weight*(b1-a1);b2=a2+weight*(b2-a2);
+}
 void Engine::Biquad::peak(float hz,float gainDb,float q,float rate) noexcept {
     if(hz>=rate*.48f||std::abs(gainDb)<.0001f){b0=1;b1=b2=a1=a2=0;return;}
     const double w=2*pi64*double(hz)/double(rate),A=std::pow(10.,double(gainDb)/40.),alpha=std::sin(w)/(2*double(q)),den=1+alpha/A;
@@ -166,7 +178,7 @@ float Engine::Network::write(float x,std::array<float,lines>& field) noexcept {
 }
 void Engine::prepare(double rate,const Params& initial) {
     if(!std::isfinite(rate)||rate<8000||rate>384000)throw std::invalid_argument("Unsupported sample rate");
-    fs=float(rate);prepared=false;
+    fs=float(rate);outputScale=std::sqrt(fs/96000.f);prepared=false;
     for(int i=0;i<4;++i){early[i].prepare(fs,11+i*17);late[i].prepare(fs,101+i*29);}
     for(int i=0;i<2;++i){vlf[i].prepare(fs,251+i*101);predelay[i].prepare(fs*.505f);}
     for(auto& voice:voices)voice.d.prepare(fs*1.12f);
@@ -229,7 +241,32 @@ void Engine::update(bool immediate) noexcept {
         const float er=p[ERoll]>=22399.f?fs:p[ERoll]/std::sqrt(std::max(.01f,1-p[ERoll]/22400.f));
         const float lr=p[Roll]>=27999.f?fs:.78f*p[Roll]/std::sqrt(std::max(.01f,1-p[Roll]/28000.f));
         earlyRolloff[i].onePoleLP(er,fs);
-        for(auto& b:lateRolloff[i])b.onePoleLP(lr,fs);
+        // The steep measured Rolloff curve was captured at the isolated
+        // late reference state. Multi-parameter presets in the legacy
+        // reference use a relative first-order transfer from open Rolloff.
+        // Retain the measured curve near that state, and continuously reduce
+        // its contribution as structural/decay parameters leave the sweep.
+        const float distance=std::pow(std::log(rt*.5f)/.31f,2.f)
+            +std::pow((size-12.f)/3.f,2.f)+std::pow((p[Diff]-5.f)/2.f,2.f)
+            +std::pow((p[Dens]-5.f)/2.f,2.f)+std::pow((p[HF]-1.f)/.12f,2.f)
+            +std::pow(std::log(p[LF])/.25f,2.f)+std::pow(p[VLF]/5.f,2.f)
+            +std::pow((p[Mod]+1.f)/2.f,2.f);
+        const float measured=std::exp(-.5f*distance);
+        // Interpolate the stable first-order coefficients; all poles remain
+        // inside the unit circle during parameter changes.
+        lateRolloff[i][0].relativePole(28000.f,p[Roll],fs);
+        // Blend the two pole profiles without allocating extra audio paths.
+        // First-order response is used in the unmeasured combined states;
+        // at the isolated sweep use all three original poles.
+        auto& firstPole=lateRolloff[i][0];
+        Biquad steep;steep.onePoleLP(lr,fs);
+        firstPole.b0+=(steep.b0-firstPole.b0)*measured;
+        firstPole.b1+=(steep.b1-firstPole.b1)*measured;
+        firstPole.a1+=(steep.a1-firstPole.a1)*measured;
+        for(int j=1;j<3;++j){
+            lateRolloff[i][j].onePoleLP(lr,fs);
+            lateRolloff[i][j].blendWithIdentity(measured);
+        }
         vlfInLP[i].lowpass(tuning.vlfCutoff,fs);vlfOutLP[i].lowpass(tuning.vlfCutoff,fs);
         if(tuning.vlfHighpass>0)vlfHP[i].highpass(tuning.vlfHighpass,fs);else {vlfHP[i].b0=1;vlfHP[i].b1=vlfHP[i].b2=vlfHP[i].a1=vlfHP[i].a2=0;}
         for(int k=0;k<9;++k){earlyEQ[i][k].peak(calibration::eqFreq[k],tuning.earlyEq[k],1.4f,fs);lateEQ[i][k].peak(calibration::eqFreq[k],tuning.lateEq[k],1.4f,fs);}
@@ -299,8 +336,8 @@ void Engine::process(const float* l,const float* r,int n,float* ol,float* orr,fl
             for(auto& filter:lateRolloff[i])tail[i]=filter.tick(tail[i]);
             bass[i]=vlfHP[i].tick(vlfOutLP[i].tick(bass[i]));
         }
-        ol[s]=eGain*e[0]+lGain*tail[0]+vGain*bass[0];
-        orr[s]=eGain*e[1]+lGain*tail[1]+vGain*bass[1];
+        ol[s]=outputScale*(eGain*e[0]+lGain*tail[0]+vGain*bass[0]);
+        orr[s]=outputScale*(eGain*e[1]+lGain*tail[1]+vGain*bass[1]);
     }
 }
 }

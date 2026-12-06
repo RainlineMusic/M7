@@ -8,6 +8,7 @@ public:
  PanelControl(juce::String name,std::function<void()> click,std::function<void(int)> turn={});
  void paint(juce::Graphics&)override;
  void mouseDown(const juce::MouseEvent&)override;
+ void mouseDoubleClick(const juce::MouseEvent&)override;
  void mouseDrag(const juce::MouseEvent&)override;
  void mouseUp(const juce::MouseEvent&)override;
  void mouseWheelMove(const juce::MouseEvent&,const juce::MouseWheelDetails&)override;
@@ -23,7 +24,7 @@ public:
  std::unique_ptr<juce::Component> createPresetBrowserContent();
 private:
  void timerCallback()override;
- enum class Mode{program,edit,system,reg,store,tap};
+ enum class Mode{program,edit,system,reg,store};
  void action(const juce::String&);
  void turn(int);void select(int);void display(juce::Graphics&);
  void showPresetBrowser();
@@ -38,6 +39,7 @@ private:
  Mode mode=Mode::program;int edit=0,system=0,slot=0;
  int browsedProgram=0,lastObservedProgram=0;
  juce::Component::SafePointer<juce::CallOutBox> presetCallout;
- double previousTap=0;float meterL=0,meterR=0;
+ double overlayUntil=0;juce::String overlayParameter;float meterL=0,meterR=0;
+ void showValue(const char* parameter);
  JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(R7Editor)
 };

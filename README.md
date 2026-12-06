@@ -1,4 +1,4 @@
-# Rainline R7 v0.2.1 — algorithmic research build
+# R7 Verb v0.3.0 — algorithmic research build
 
 An independent C++ algorithmic reverb research implementation based on public
 functional descriptions of the M7 V1 and the Rainline hardware measurements.
@@ -33,7 +33,7 @@ topology recovery or phase-identical emulation.
   latency is zero (wet propagation/predelay is part of the reverb).
 - All 19 original DSP parameter IDs, 148 V1 programs and seven lab programs
   retained. JUCE editor, APVTS state and register storage retained. The sound of
-  a legacy v0.1.1 session will change on loading v0.2.1.
+  a legacy v0.1.1 session will change on loading v0.3.0.
 
 The 4+4+2 structure is a published simplified description; the use of 8-line
 networks, the exact matrices, secondary paths, filter coefficients and coupling
@@ -47,7 +47,7 @@ Chambers, Ambience, Spaces, Lab). The encoder browses presets within that bank.
 An asterisk indicates a pending selection; Enter loads it and Prog returns to
 the running program. Clicking the display opens a larger two-column preset
 browser: select a bank, then click a preset to load and audition it. The browser
-supports keyboard selection and Enter. Input defaults to 0 dB with its indicator
+supports keyboard selection and Enter. Each bank remembers the last browsed preset. Input defaults to 0 dB with its indicator
 at twelve o'clock; its original -24 to +12 dB range is unchanged.
 
 ## Build
@@ -133,3 +133,47 @@ build-algorithmic/R7Render in.f32 out.f32 96000 1 rt=2 size=12 emix=0
 The algorithm's statistical evaluation is not a hardware null test.
 Earlier v0.1.1 bank-based reports remain in the archived main revision as a
 separate laboratory baseline.
+
+## v0.3.0 listening and measurement notes
+
+The display now shows Input Gain or Wet Mix briefly during adjustment. The Mix
+knob controls a linear dry/wet blend from 0 to 100%; double-click Input to
+restore 0 dB. The last browsed preset is stored per bank in the plugin state.
+The product name is R7 Verb; the existing plugin IDs and parameter IDs remain
+unchanged to reduce host-session compatibility risk, but some hosts may need a
+rescan after the product name or filename changes.
+
+The revised late Rolloff has a smooth empirical transition between the isolated
+measured sweep and the older IR-based model's cross-parameter extrapolation.
+The latter is an estimate, not a direct measurement of each factory preset;
+the interpolation between these models is a provisional listening hypothesis.
+It can alter the sound of existing sessions. Output scaling also compensates
+for sample-rate-dependent energy in this network. Validate loudness and sound
+at the intended sample rate before replacing a version in an existing mix.
+
+For closer identification, capture on the hardware using digital I/O at a fixed
+sample rate and level, both input channels separately, wet only, with all four
+output paths retained:
+
+1. Record each complete factory preset of interest (including Deep Stone) with
+   the displayed parameters saved, especially Rolloff, Early Rolloff, HF/LF
+   multipliers and crossovers, early and late levels, predelay and modulation.
+   These direct captures independently test both models.
+2. Repeat each capture several times, with modulation enabled and disabled;
+   measure level, timing alignment and noise floor. Capture long enough to
+   include the full audible tail. Do not normalize individual recordings.
+3. For selected presets isolate Early and Late, then sweep Rolloff and HF
+   controls separately and at a few combinations of Size, RT and Density.
+   This tests whether the current cross-parameter interpolation is valid.
+4. Capture short, long and spaced impulses at several safe input levels, plus
+   representative drums, voice and music. Compare time-varying band decay,
+   build-up, stereo correlation, echo density and spectral balance, as well as
+   response to continuous audio. Capture each conversion and routing delay.
+5. Check full preset recall and compare across 44.1/48/96 kHz with the hardware
+   and host configured identically; note digital or analog path and gain.
+
+A hybrid version can later store a small bank of early-reflection kernels and
+use a procedural late field, or use compact multi-resolution convolution where
+measured tails are essential. That is a separate design to benchmark for RAM,
+CPU, latency and preset transition artifacts; the current product does not
+use impulse responses.

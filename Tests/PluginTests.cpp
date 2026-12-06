@@ -63,6 +63,18 @@ int main(int argc,char** argv){
   press("next");press("prog");press("enter");
   check(p.getCurrentProgram()==h.first,"PROG did not cancel pending program");
   press("prev");press("enter");check(p.getCurrentProgram()==0,"bank wrap to Lab failed");
+  // Every bank retains its last browsed preset, including after state restore.
+  auto room=r7::banks[2];
+  p.setCurrentProgram(room.first+4);press("prev");press("enter");
+  press("next");press("enter");
+  check(p.getCurrentProgram()==room.first+4,"per-bank preset selection not remembered");
+  juce::MemoryBlock bankState;p.getStateInformation(bankState);R7Processor restored;
+  restored.setStateInformation(bankState.getData(),int(bankState.getSize()));
+  check(restored.bankSelection(2)==room.first+4,"bank selection not saved in session");
+  p.setValue("input",4);press("input");check(std::abs(p.value("input"))<.001f,"input reset failed");
+  p.setValue("wet",50);press("mix",juce::KeyPress::upKey);
+  check(std::abs(p.value("wet")-51)<.01f,"mix control failed");
+  p.setValue("wet",100);
   check(ed->findChildWithID("display")!=nullptr,"preset browser hit target missing");
   const float inputDb=p.value("input");
   std::cout<<"Unity gain parameter "<<std::setprecision(10)<<inputDb<<" dB, indicator "<<r7::inputIndicatorDegrees(inputDb)<<" degrees\n";
@@ -76,6 +88,7 @@ int main(int argc,char** argv){
   }
   p.setValue("input",0.f);
   check(std::abs(p.value("input"))<=r7::unityToleranceDb&&r7::inputIndicatorDegrees(p.value("input"))==0.f,"input unity restoration");
+  p.setCurrentProgram(0);
   auto browser=dynamic_cast<R7Editor*>(ed.get())->createPresetBrowserContent();
   auto* bl=dynamic_cast<juce::ListBox*>(browser->findChildWithID("preset-banks"));
   auto* ps=dynamic_cast<juce::ListBox*>(browser->findChildWithID("preset-programs"));

@@ -18,6 +18,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout R7Processor::makeLayout(){
 R7Processor::R7Processor():AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true).withOutput("Output",juce::AudioChannelSet::stereo(),true)),
  state(*this,nullptr,"R7State",makeLayout()){
  for(int i=0;i<r7::Count;++i)param[i]=state.getRawParameterValue(r7::descriptors[i].id);
+ for(size_t i=0;i<r7::banks.size();++i)rememberedPrograms[i].store(r7::banks[i].first);
  inGain=state.getRawParameterValue("input");wet=state.getRawParameterValue("wet");power=state.getRawParameterValue("power");motion=state.getRawParameterValue("motion");
 }
 R7Processor::~R7Processor(){releaseResources();}
@@ -74,6 +75,14 @@ const juce::String R7Processor::getProgramName(int i){
  const auto& preset=r7::factoryPrograms[i-7];
  return juce::String(preset.bank)+" "+juce::String(preset.slot).paddedLeft('0',2)+" / "+preset.name;
 }
+int R7Processor::bankSelection(int bank) const noexcept {
+ if(bank<0||bank>=int(r7::banks.size()))return 0;
+ const auto& span=r7::banks[size_t(bank)];
+ return juce::jlimit(span.first,span.first+span.count-1,rememberedPrograms[size_t(bank)].load());
+}
+void R7Processor::rememberProgram(int program) noexcept {
+ if(program>=0&&program<programCount)rememberedPrograms[size_t(r7::bankForProgram(program))].store(program);
+}
 void R7Processor::loadProgram(int i){
  if(i<0||i>=programCount)return;
  auto p=r7::defaults();
@@ -81,7 +90,7 @@ void R7Processor::loadProgram(int i){
  case 6:p[r7::RT]=1.8f;p[r7::Size]=23;p[r7::Pre]=30;p[r7::Diff]=3;p[r7::Dens]=1;p[r7::Mod]=4;p[r7::Roll]=6000;p[r7::ESelect]=19;p[r7::ERoll]=15200;p[r7::HF]=.7f;p[r7::HFC]=6400;p[r7::LF]=1.25f;p[r7::LFC]=480;break;default:break;}
  if(i>=7)p=r7::factoryPrograms[i-7].params;
  for(int j=0;j<r7::Count;++j)setValue(r7::descriptors[j].id,p[j]);
- currentProgram.store(i);
+ currentProgram.store(i);rememberProgram(i);
 }
 void R7Processor::saveRegister(int i){
  if(i<0||i>=4)return;juce::ScopedLock lock(regLock);juce::ValueTree v(registerType);
@@ -92,16 +101,18 @@ void R7Processor::recallRegister(int i){
  if(i<0||i>=4)return;juce::ValueTree v;{juce::ScopedLock lock(regLock);v=regs[i].createCopy();}
  if(!v.isValid()){loadProgram(i);return;}
  for(int j=0;j<r7::Count;++j)setValue(r7::descriptors[j].id,float(v.getProperty(r7::descriptors[j].id,r7::descriptors[j].initial)));
- currentProgram.store(juce::jlimit(0,programCount-1,int(v.getProperty("program",0))));
+ currentProgram.store(juce::jlimit(0,programCount-1,int(v.getProperty("program",0))));rememberProgram(getCurrentProgram());
  setValue("input",float(v.getProperty("input",0)));setValue("wet",float(v.getProperty("wet",100)));setValue("motion",float(v.getProperty("motion",1)));
 }
 void R7Processor::getStateInformation(juce::MemoryBlock& out){
- auto tree=state.copyState();tree.setProperty("program",getCurrentProgram(),nullptr);juce::ValueTree slots("Registers");{juce::ScopedLock lock(regLock);for(int i=0;i<4;++i)if(regs[i].isValid()){auto v=regs[i].createCopy();v.setProperty("slot",i,nullptr);slots.appendChild(v,nullptr);}}
+ auto tree=state.copyState();tree.setProperty("program",getCurrentProgram(),nullptr);
+ for(size_t i=0;i<r7::banks.size();++i)tree.setProperty("bankSelection"+juce::String(int(i)),bankSelection(int(i)),nullptr);juce::ValueTree slots("Registers");{juce::ScopedLock lock(regLock);for(int i=0;i<4;++i)if(regs[i].isValid()){auto v=regs[i].createCopy();v.setProperty("slot",i,nullptr);slots.appendChild(v,nullptr);}}
  tree.appendChild(slots,nullptr);if(auto xml=tree.createXml())copyXmlToBinary(*xml,out);
 }
 void R7Processor::setStateInformation(const void* data,int size){
  if(auto xml=getXmlFromBinary(data,size)){
   auto tree=juce::ValueTree::fromXml(*xml);if(!tree.hasType(state.state.getType()))return;
+  for(size_t i=0;i<r7::banks.size();++i){const auto& b=r7::banks[i];int v=int(tree.getProperty("bankSelection"+juce::String(int(i)),b.first));rememberedPrograms[i].store(juce::jlimit(b.first,b.first+b.count-1,v));}
   auto slots=tree.getChildWithName("Registers");
   {juce::ScopedLock lock(regLock);for(auto& r:regs)r=juce::ValueTree{};for(auto v:slots){int i=int(v.getProperty("slot",-1));if(i>=0&&i<4)regs[i]=v.createCopy();}}
   if(slots.isValid())tree.removeChild(slots,nullptr);currentProgram.store(juce::jlimit(0,programCount-1,int(tree.getProperty("program",0))));state.replaceState(tree);

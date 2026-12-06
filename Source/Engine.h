@@ -36,6 +36,8 @@ private:
         void lowpass(float hz,float fs) noexcept;
         void highpass(float hz,float fs) noexcept;
         void onePoleLP(float hz,float fs) noexcept;
+        void relativePole(float fromHz,float toHz,float fs) noexcept;
+        void blendWithIdentity(float weight) noexcept;
         void peak(float hz,float db,float q,float fs) noexcept;
         void reset() noexcept {z1=z2=0;}
     };
@@ -80,7 +82,7 @@ private:
     std::array<std::array<Biquad,3>,2> lateRolloff;
     calibration::Tuning tuning;
     Params wanted=defaults(),current=defaults();
-    float fs=48000, eGain=0,lGain=0,vGain=0,delayGain=0,motion=1;
+    float fs=48000, outputScale=1, eGain=0,lGain=0,vGain=0,delayGain=0,motion=1;
     int untilControl=0;
     bool prepared=false,first=true;
     void update(bool immediate) noexcept;
