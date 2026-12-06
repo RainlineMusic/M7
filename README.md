@@ -1,4 +1,4 @@
-# R7 Verb v0.3.0 — algorithmic research build
+# R7 Verb v0.3.1 — algorithmic research build
 
 An independent C++ algorithmic reverb research implementation based on public
 functional descriptions of the M7 V1 and the Rainline hardware measurements.
@@ -177,3 +177,28 @@ use a procedural late field, or use compact multi-resolution convolution where
 measured tails are essential. That is a separate design to benchmark for RAM,
 CPU, latency and preset transition artifacts; the current product does not
 use impulse responses.
+
+
+## v0.3.1 panel and musical validation
+
+The panel uses a 5880 × 675 Cycles render with a separate three-dimensional
+Mix knob at the former Tap position. The silkscreen uses vector paths from
+the original Liberation Sans lettering, not a raster overlay. The browser
+has its own Blender enclosure and the native 5×7 display glyphs. Panel
+reproduction recipes are under `Tools/Artwork`; the CC0 texture maps from
+the original artwork archive are needed for the panel recipe.
+
+Double-click Mix to return to 100%, or Input for 0 dB. System → Display Level:
+turn the encoder (Dim, 1, 2, 3, Bright), then Enter to confirm. Default 3.
+The confirmed value is saved in the plug-in's DAW session state. Preset bank
+navigation and audio parameter IDs remain compatible with earlier versions.
+
+The algorithmic DSP is unchanged in this UI-focused version. Offline tests use
+the recorded dry drum segment at 96 kHz, fixed loopback alignment, wet-only
+processing, matched parameter sets and no gain normalization. In six
+direct hardware comparisons, full-band energy was approximately 1.8–2.3 dB
+lower than hardware, while 4–16 kHz errors ranged from -1.4 to +3.4 dB.
+This indicates further work on frequency-dependent energy and gain.
+The older convolution model is a useful reference but its arbitrary factory
+preset combinations are interpolated, not direct hardware measurements.
+Recorded WAVs and per-capture data remain private.

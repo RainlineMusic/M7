@@ -34,9 +34,9 @@ private:
  juce::String formatted(int)const;
  struct UI {std::unique_ptr<PanelControl> zone;juce::Rectangle<float> logical;};
  void control(const char* name,float x,float y,float w,float h,bool rotary=false);
- R7Processor& p;juce::Image plate,labels,cache;
+ R7Processor& p;juce::Image plate;std::unique_ptr<juce::Drawable> labels;
  std::vector<UI> zones;
- Mode mode=Mode::program;int edit=0,system=0,slot=0;
+ Mode mode=Mode::program;int edit=0,system=0,slot=0,displayPending=3;
  int browsedProgram=0,lastObservedProgram=0;
  juce::Component::SafePointer<juce::CallOutBox> presetCallout;
  double overlayUntil=0;juce::String overlayParameter;float meterL=0,meterR=0;

@@ -75,7 +75,24 @@ int main(int argc,char** argv){
   p.setValue("input",4);press("input");check(std::abs(p.value("input"))<.001f,"input reset failed");
   p.setValue("wet",50);press("mix",juce::KeyPress::upKey);
   check(std::abs(p.value("wet")-51)<.01f,"mix control failed");
-  p.setValue("wet",100);
+  {
+   auto* mix=dynamic_cast<PanelControl*>(ed->findChildWithID("mix"));
+   check(mix!=nullptr,"Mix hit target");
+   const auto now=juce::Time::getCurrentTime();
+   juce::MouseEvent click(juce::Desktop::getInstance().getMainMouseSource(),{5.f,5.f},juce::ModifierKeys::leftButtonModifier,1,0,0,0,0,mix,mix,now,{5.f,5.f},now,2,false);
+   mix->mouseDoubleClick(click);
+   check(std::abs(p.value("wet")-100)<.01f,"Mix double click reset");
+  }
+  check(int(p.value("displayLevel"))==3,"Display Level default");
+  press("system");press("next");press("next");press("next");
+  press("encoder",juce::KeyPress::upKey);
+  check(int(p.value("displayLevel"))==3,"Display Level committed before Enter");
+  press("enter");check(int(p.value("displayLevel"))==4,"Display Level Bright commit");
+  juce::MemoryBlock lightState;p.getStateInformation(lightState);R7Processor lightRestored;
+  lightRestored.setStateInformation(lightState.getData(),int(lightState.getSize()));
+  check(int(lightRestored.value("displayLevel"))==4,"Display Level state restore");
+  press("encoder",juce::KeyPress::downKey);press("enter");check(int(p.value("displayLevel"))==3,"Display Level 3 restore");
+  press("prog");
   check(ed->findChildWithID("display")!=nullptr,"preset browser hit target missing");
   const float inputDb=p.value("input");
   std::cout<<"Unity gain parameter "<<std::setprecision(10)<<inputDb<<" dB, indicator "<<r7::inputIndicatorDegrees(inputDb)<<" degrees\n";

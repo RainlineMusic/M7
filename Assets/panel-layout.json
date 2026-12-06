@@ -3,7 +3,7 @@
     "width": 1960,
     "height": 225
   },
-  "rasterScale": 2,
+  "rasterScale": 3,
   "faceplate": {
     "x": 20,
     "y": 24,
@@ -135,12 +135,12 @@
       "height": 30
     },
     {
-      "id": "tap",
-      "type": "momentary",
+      "id": "mix",
+      "type": "rotary",
       "x": 1674,
       "y": 150.6,
-      "width": 50,
-      "height": 30
+      "width": 54,
+      "height": 54
     },
     {
       "id": "power",

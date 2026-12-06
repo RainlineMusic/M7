@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Rainline Design — M7</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="preview">
+  <div class="rack" id="m7" aria-label="M7 stereo reverb processor visual prototype">
+    <img class="hardware" src="assets/hardware.webp" width="1960" height="225" alt="" draggable="false">
+    <svg class="silkscreen" viewBox="0 0 1960 225" aria-hidden="true">
+      <g fill="#d9d9d4" stroke="#d9d9d4" stroke-width=".16" paint-order="stroke fill">
+        <text x="127" y="69" font-size="34" font-weight="400" letter-spacing="-.8">R7</text>
+        <text x="377" y="50.3" font-size="19.8" font-style="italic" font-weight="400">Stereo Reverb Processor</text>
+        <g font-size="14" font-style="italic" text-anchor="middle">
+          <text x="219" y="184">Input</text>
+          <text x="1149" y="91.1">Prog</text><text x="1215" y="91.1">Reg</text>
+          <text x="1149" y="142.1">System</text><text x="1215" y="142.1">Store</text>
+          <text x="1149" y="193.1">Edit</text><text x="1215" y="193.1">Enter</text>
+          <text x="1344" y="97">1</text><text x="1429" y="97">2</text><text x="1514" y="97">3</text><text x="1599" y="97">4</text>
+          <text x="1674" y="190">Mix</text>
+        </g>
+        <g font-size="15.5" text-anchor="middle"><text x="1736" y="46">O</text><text x="1773" y="46">I</text></g>
+        <g fill="none" stroke-width="2.1" stroke-linejoin="miter" stroke-linecap="square">
+          <path d="M855 59.5 L867 49.5 L879 59.5"/><path d="M855 174.5 L867 184.5 L879 174.5"/>
+        </g>
+        <g id="gain-scale" fill="#dadbd6" stroke="none"></g>
+        <g font-size="15" stroke="none"><text x="183" y="169">-</text><text x="257" y="169">+</text></g>
+        <g>
+          <text x="1320" y="174" font-size="30" textLength="121" lengthAdjust="spacingAndGlyphs" stroke-width=".25">Rainline</text>
+          <path d="M1320 178H1442" stroke-width="1.5"/>
+          <text x="1445" y="182" font-size="19" font-weight="400" textLength="72" lengthAdjust="spacingAndGlyphs">Design</text>
+        </g>
+      </g>
+      <g id="marker-input" transform="translate(219 119.4)">
+        <g id="input-rotation"><circle cx="0" cy="-32" r="3.2" fill="#090705" opacity=".85"/><circle cx="-.35" cy="-32.4" r="2.2" fill="#672b24"/><circle cx="-.9" cy="-33.1" r=".66" fill="#c8a59c" opacity=".62"/></g>
+      </g>
+      <g transform="translate(1760 81.1)" id="power-marker"><g id="power-rotation"><circle cx="0" cy="-20" r="3" fill="#120a08"/><circle cx="-.2" cy="-20.3" r="1.95" fill="#7e2e22"/><circle cx="-.7" cy="-20.9" r=".55" fill="#dab0a0" opacity=".55"/></g></g>
+      <circle id="tap-light" cx="1674" cy="120.1" r="2.3" fill="#ff371f" opacity="0"/>
+    </svg>
+    <canvas id="display" width="898" height="212" class="display" aria-label="Preset display" role="img"></canvas>
+    <div id="controls" class="controls"></div>
+    <output id="display-accessible" class="sr-only" aria-live="polite">Large Hall, Halls</output>
+  </div>
+  <p class="sr-only">Visual interface prototype, no audio processing. Drag knobs or use the mouse wheel. Press keys to explore the display.</p>
+</main>
+<script src="panel.js"></script>
+</body>
+</html>

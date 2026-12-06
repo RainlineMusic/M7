@@ -44,14 +44,14 @@ jobs:
         shell: bash
         run: |
           mkdir -p package
-          cp -R build/RainlineR7_artefacts/Release/{AU,VST3,Standalone} README.md package/
+          cp -R build/RainlineR7_artefacts/Release/{AU,VST3,Standalone} README.md Assets/LiberationSans-LICENSE.txt package/
           ditto -c -k --sequesterRsrc --keepParent package Rainline-R7-macOS-Universal.zip
       - name: Package Windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory package
-          Copy-Item build/RainlineR7_artefacts/Release/VST3,build/RainlineR7_artefacts/Release/Standalone,README.md -Destination package -Recurse
+          Copy-Item build/RainlineR7_artefacts/Release/VST3,build/RainlineR7_artefacts/Release/Standalone,README.md,Assets/LiberationSans-LICENSE.txt -Destination package -Recurse
           Compress-Archive -Path package/* -DestinationPath Rainline-R7-Windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
