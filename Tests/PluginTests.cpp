@@ -53,6 +53,7 @@ int main(int argc,char** argv){
    check(control!=nullptr,"missing control");check(control->keyPressed(juce::KeyPress(key)),"control did not handle key");
   };
   auto h=r7::banks[0],pl=r7::banks[1];
+  for(const auto& bank:r7::banks)p.rememberProgram(bank.first);
   p.setCurrentProgram(h.first);
   press("next");press("encoder",juce::KeyPress::upKey);
   check(p.getCurrentProgram()==h.first,"browse changed loaded program");
