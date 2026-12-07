@@ -46,6 +46,11 @@ buttons=apply_texture(material('Silver oval key cap',(.69,.70,.70),.55,.40,.07),
 screen=material('Smoked red-black optical filter',(.0025,.0017,.0018),.03,.27,.15)
 trim=material('Black optical bezel',(.002,.0023,.0027),.09,.44)
 ledOff=material('LED recessed ruby lens',(.16,.004,.006),.1,.23,.2)
+# Apply only material changes; geometry, camera and lighting stay identical.
+import sys
+sys.path.insert(0,str(ROOT))
+from theme_materials import apply_theme
+apply_theme(panel,end,case,lid)
 def finish(o,mat,bev=0,segments=4,smooth=True):
     o.data.materials.append(mat)
     if bev:
@@ -136,13 +141,17 @@ light('Long edge highlight',(0,6,2.4),760,(1,.98,.94),19,1.6)
 light('Lower silver fill',(-2,-6,7),180,(.92,.95,1),12,3)
 world=bpy.data.worlds.new('Studio ambient');scene.world=world;world.use_nodes=True
 world.node_tree.nodes['Background'].inputs[0].default_value=(.38,.40,.43,1);world.node_tree.nodes['Background'].inputs[1].default_value=.23
-scene.render.engine='CYCLES';scene.cycles.samples=int(os.getenv('SAMPLES','160'));scene.cycles.use_denoising=False
+scene.render.engine='CYCLES';scene.cycles.samples=int(os.getenv('SAMPLES','160'));scene.cycles.use_denoising=os.getenv('R7_DENOISE','0')=='1'
 scene.render.resolution_x=W*3;scene.render.resolution_y=H*3;scene.render.resolution_percentage=int(os.getenv('RENDER_PERCENT','100'))
 scene.render.image_settings.file_format='PNG';scene.render.image_settings.color_mode='RGBA';scene.render.film_transparent=False
 scene.view_settings.view_transform='AgX';scene.view_settings.look='AgX - Base Contrast';scene.view_settings.exposure=.1
-scene.render.filepath=str(OUTPUT/'hardware.png')
+theme=os.getenv('R7_THEME','classic')
+scene.render.filepath=str(OUTPUT/('hardware.png' if theme=='classic' else 'hardware_'+theme+'.png'))
 if os.getenv('SAVE_SCENE','0')=='1':
     bpy.context.preferences.filepaths.save_version=0
-    bpy.ops.wm.save_as_mainfile(filepath=str(OUTPUT/'r7_faceplate.blend'))
-    bpy.ops.file.make_paths_relative();bpy.ops.wm.save_as_mainfile(filepath=str(OUTPUT/'r7_faceplate.blend'))
-bpy.ops.render.render(write_still=True)
+    bpy.ops.file.pack_all()
+    bpy.ops.wm.save_as_mainfile(filepath=str(OUTPUT/('r7_faceplate_'+theme+'.blend')))
+    bpy.ops.file.make_paths_relative();bpy.ops.file.pack_all()
+    bpy.ops.wm.save_as_mainfile(filepath=str(OUTPUT/('r7_faceplate_'+theme+'.blend')))
+if os.getenv('R7_SCENE_ONLY','0')!='1':
+    bpy.ops.render.render(write_still=True)

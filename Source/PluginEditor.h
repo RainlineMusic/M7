@@ -24,6 +24,7 @@ public:
  std::unique_ptr<juce::Component> createPresetBrowserContent();
 private:
  void timerCallback()override;
+ void applyTheme(int);
  enum class Mode{program,edit,system,reg,store};
  void action(const juce::String&);
  void turn(int);void select(int);void display(juce::Graphics&);
@@ -36,7 +37,7 @@ private:
  void control(const char* name,float x,float y,float w,float h,bool rotary=false);
  R7Processor& p;juce::Image plate;std::unique_ptr<juce::Drawable> labels;
  std::vector<UI> zones;
- Mode mode=Mode::program;int edit=0,system=0,slot=0,displayPending=3;
+ Mode mode=Mode::program;int edit=0,system=0,slot=0,displayPending=3,theme=-1;
  int browsedProgram=0,lastObservedProgram=0;
  juce::Component::SafePointer<juce::CallOutBox> presetCallout;
  double overlayUntil=0;juce::String overlayParameter;float meterL=0,meterR=0;

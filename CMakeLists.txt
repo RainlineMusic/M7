@@ -38,7 +38,7 @@ juce_add_plugin(RainlineR7
   AU_MAIN_TYPE kAudioUnitType_Effect
   IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE
   COPY_PLUGIN_AFTER_BUILD FALSE)
-juce_add_binary_data(R7Artwork NAMESPACE R7Artwork SOURCES Assets/hardware.jpg Assets/silkscreen.svg Assets/browser.jpg Assets/LiberationSansRegular.ttf)
+juce_add_binary_data(R7Artwork NAMESPACE R7Artwork SOURCES Assets/hardware.jpg Assets/hardware_street_art.jpg Assets/hardware_j_art.jpg Assets/hardware_freak_orange.jpg Assets/hardware_cold_mint.jpg Assets/silkscreen.svg Assets/browser.jpg Assets/LiberationSansRegular.ttf)
 target_sources(RainlineR7 PRIVATE Source/PluginProcessor.cpp Source/PluginEditor.cpp)
 target_compile_definitions(RainlineR7 PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(RainlineR7 PRIVATE R7DSP R7Artwork juce::juce_audio_utils juce::juce_dsp PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
