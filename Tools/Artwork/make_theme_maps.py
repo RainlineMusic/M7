@@ -43,7 +43,25 @@ def maps(theme,ref,iteration):
     wear=np.clip((1-edge/12),0,1)*np.clip((medium-.57)*4,0,1)*(.25+.75*fine)
     wear*=.6 if iteration==1 else .85
     coverage=np.clip(.92+.25*(broad-.5)+.12*(medium-.5)-.35*np.maximum(0,.35-broad),0,1)
-    if theme in ('street_art','j_art'):
+    if iteration>=4:
+        refimg=Image.open(OUT/(theme+'_reference_pigment.png')).convert('RGB').resize((w,h),Image.Resampling.LANCZOS)
+        rgb=np.asarray(refimg).astype('f')/255
+        if theme in ('street_art','j_art'):
+            # Original brushwork, registration to the hardware landmarks.
+            color=np.clip(rgb*1.04,0,1)
+            coverage=np.ones((h,w),dtype='f')*.99
+        elif theme=='freak_orange':
+            # Chroma calibrated from the original saturated orange-red coating.
+            red=rgb[:,:,0]; paint=np.clip((red-.12)/.57,0,1)
+            coverage=np.clip(paint**1.6,0,1)
+            val=np.clip(red/.77,.5,1.2)
+            color=np.stack([np.clip(.75*val,0,1),.048*val,.004*val],axis=-1)
+        else:
+            strength=np.maximum(rgb[:,:,1],rgb[:,:,2])
+            coverage=np.clip((strength-.10)/.19,0,1)**1.45
+            vivid=np.clip((rgb[:,:,1]-.20)/.34,0,1)
+            color=np.stack([.004+.006*vivid,.17+.37*vivid,.215+.33*vivid],axis=-1)
+    elif theme in ('street_art','j_art'):
         if iteration==1:
             color=extract(ref,theme)
         else:
@@ -83,6 +101,6 @@ def maps(theme,ref,iteration):
 if __name__=='__main__':
     themes=('street_art','j_art','freak_orange','cold_mint')
     if len(sys.argv)==1:
-        for theme in themes: maps(theme,None,3)
+        for theme in themes: maps(theme,None,4)
     else:
         for theme,ref in zip(themes,sys.argv[1:5]):maps(theme,ref,int(sys.argv[5]) if len(sys.argv)>5 else 1)

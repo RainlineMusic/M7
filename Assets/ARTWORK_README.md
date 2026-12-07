@@ -71,3 +71,18 @@ geometry and controls are untouched. Classic bypasses all theme material changes
 For a direct extraction experiment only, pass the four original reference
 paths followed by iteration number 1. Iteration 2 uses the reconstructed atlas;
 iteration 3 fits the artwork and adjusts surface contrast for the final render.
+
+### Reference registration (v3)
+
+The final themes use the four registered `*_reference_pigment.png` maps
+in theme-art, extracted from the approved photos. Control positions guide
+piecewise horizontal alignment so original motifs retain their proportions
+and placement. Only occluded features and printed lettering are inpainted.
+The source extraction script accepts the four references in the order
+Street Art, J-Art, Freak Orange and Cold Mint. Run make_theme_maps.py
+without arguments to regenerate the final material maps from the registered
+pigment images. This also derives the orange and mint paint coverage from
+the measured dark patches in their reference images; the color maps
+represent saturated pigments, and the separate coverage map exposes
+the old dark coating where appropriate. The original reconstruction atlas
+is retained for the earlier iteration only.

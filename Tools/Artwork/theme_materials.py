@@ -7,6 +7,9 @@ def apply_theme(panel,end,case,lid):
     folder=Path(__file__).parent/'theme-art'/theme
     for mat in (panel,end,case,lid):
         n=mat.node_tree.nodes;l=mat.node_tree.links;bs=n.get('Principled BSDF')
+        # Matte pigment suppresses the neutral specular veil of the powdercoat.
+        bs.inputs['Specular IOR Level'].default_value=.16
+        bs.inputs['Coat Weight'].default_value=0
         old=next((x.from_socket for x in bs.inputs['Base Color'].links),None)
         geom=n.new('ShaderNodeNewGeometry')
         sep=n.new('ShaderNodeSeparateXYZ');l.new(geom.outputs['Position'],sep.inputs[0])
