@@ -4,13 +4,15 @@ from concurrent.futures import ThreadPoolExecutor
 import argparse,contextlib,ctypes,hashlib,json,os,sqlite3,sys,time,traceback,shutil
 from pathlib import Path
 import numpy as np
-from engine import Engine,FAMILIES,QUOTAS,SIZE,INVALID,generate,mutate,net,key,assess,canonical
+from engine import Engine,FAMILIES,QUOTAS,SIZE,INVALID,generate,mutate,net,key,assess,canonical,LEGACY_SIZE,ABI,seed_delays,to_graph,differential,graph_output_fit,coordinate_pair
 from measurements import Dataset,db,stats,rms,FS,BASE_CONTROLS
 from scipy.signal import butter,sosfilt
 
-VERSION='1.0.0'
-SCHEMA=1
-TOP=(32,12,5)
+from identify import identify,spectral_signature,spectral_loss
+VERSION='2.0.0'
+SCHEMA=2
+TOP=(48,24,8)
+NF=len(FAMILIES)
 STRATEGIES=('topology','attack','spectrum','decay','mixed','local')
 
 def say(s): print(s,flush=True)
@@ -24,7 +26,7 @@ def atomic_json(path,value):
 def signature():
     # Changes to scoring, generator or native DSP invalidate old checkpoints.
     root=Path(__file__).resolve().parent;h=hashlib.sha256()
-    for f in ('search.py','engine.py','measurements.py'):
+    for f in ('search.py','engine.py','measurements.py','identify.py'):
         if (root/f).is_file():h.update((root/f).read_bytes())
     return h.hexdigest()
 
@@ -72,14 +74,46 @@ class Job:
             raise FileNotFoundError('No completed project checkpoint')
         else:
             with self.db:
-                self.put('identity',self.identity);self.put('state',dict(sequence=0,initial=[0]*5,cycle=0,last_refine=0,
-                    stagnation=[0]*5,old_best=[None]*5,phase='random',round=0,invalid_streak=0,counts=[[0]*5 for _ in range(3)],valid_counts=[[0]*5 for _ in range(3)]))
+                self.put('identity',self.identity);self.put('state',dict(sequence=0,initial=[0]*NF,cycle=0,last_refine=0,
+                    stagnation=[0]*NF,old_best=[None]*NF,phase='random',round=0,invalid_streak=0,counts=[[0]*NF for _ in range(3)],valid_counts=[[0]*NF for _ in range(3)]))
         self.state=self.get('state')
         if self.db.execute('PRAGMA quick_check').fetchone()[0]!='ok':
             self.db.close();raise RuntimeError('SQLite integrity check failed; restore a healthy checkpoint')
         self.cases={i:dataset.cases(i) for i in range(3)}
         atomic_json(self.folder/'data-report.json',dataset.report)
         self.started=time.monotonic();self.started_count=self.count(0)
+        self.identification=identify(getattr(dataset,'native',[]))
+        atomic_json(self.folder/'identification.json',self.identification)
+        self.priors=self.identification['lag_priors']
+        self.legacy=self.load_legacy()
+        self.spectral_ref={}
+        for stage in (1,2):
+            case=next((d for d in self.cases[stage] if d['name']=='late_a'),None)
+            if case:self.spectral_ref[stage]=spectral_signature(case['target'],case['fs'])
+
+    def load_legacy(self):
+        old=self.folder.parent/'search.sqlite3'
+        if not old.is_file():return {}
+        conn=sqlite3.connect(old.resolve().as_uri()+'?mode=ro',uri=True)
+        try:
+            identity=json.loads(conn.execute("SELECT v FROM meta WHERE k='identity'").fetchone()[0])
+            if identity.get('version')!='1.0.0':return {}
+            if identity.get('dataset')!=self.dataset.fingerprint:
+                say('Legacy data fingerprint differs; no candidates imported.')
+                return {}
+            out={i:[] for i in range(NF)};seen=set()
+            for family in range(NF-1):
+                for (raw,) in conn.execute('SELECT c FROM elite WHERE family=? ORDER BY stage DESC,score LIMIT 12',(family,)):
+                    v=np.frombuffer(raw,dtype='<f4')
+                    if len(v)!=LEGACY_SIZE:continue
+                    c=np.zeros(SIZE,np.float32);c[:LEGACY_SIZE]=v;c=canonical(c);k=key(c)
+                    if k in seen:continue
+                    seen.add(k);out[family].append(c)
+                    if family>=2 and len(out[5])<16:out[5].append(to_graph(c))
+            say(f'Imported {sum(map(len,out.values()))} seed architectures from 1.0; all will be re-scored.')
+            atomic_json(self.folder/'legacy-import.json',{'version':'1.0.0','seed_counts':[len(out[i]) for i in range(NF)],'old_scores_used':False})
+            return out
+        finally:conn.close()
     def get(self,k):return json.loads(self.db.execute('SELECT v FROM meta WHERE k=?',(k,)).fetchone()[0])
     def put(self,k,v):self.db.execute('INSERT OR REPLACE INTO meta VALUES(?,?)',(k,json.dumps(v,allow_nan=False)))
     def count(self,stage):return sum(self.state['counts'][stage])
@@ -113,6 +147,24 @@ class Job:
         event({'activity':{'stage':stage,'family':FAMILIES[family],'batch':len(keys),'strategy':strategy}})
         n=len(keys);c,score,m,valid=assess(self.engine,candidates,self.cases[stage],stage)
         audio_metrics={}
+        if stage in (1,2) and self.spectral_ref.get(stage) is not None:
+            cond=next(x for x in self.cases[stage] if x['name']=='late_a')
+            def narrow(i):
+                try:
+                    h=self.engine.impulse(c[i],cond['fs'],cond['target'].shape[1],cond['controls'])
+                    a=spectral_signature(h,cond['fs']);b=self.spectral_ref[stage]
+                    if a is None:return i,None,0.
+                    d=a-b
+                    sc=float(np.mean(np.maximum(d[:3],0)/8)+.25*np.mean(np.abs(d[:3])/8)+2*max(d[3],0))
+                    return i,{'candidate':a.tolist(),'reference':b.tolist(),'penalty':sc},sc
+                except RuntimeError:return i,None,INVALID
+            ids=np.flatnonzero(valid)
+            if len(ids):
+                with ThreadPoolExecutor(max_workers=min(4,self.engine.threads,len(ids))) as pool:
+                    for i,d,sc in pool.map(narrow,ids):
+                        if sc==INVALID:valid[i]=False;score[i]=INVALID
+                        elif d is not None:
+                            audio_metrics[i]={'hf_resonance':d};score[i]+=.12*sc
         if stage==2:
             # Rank by the actual original audio as well as transfer paths.
             # Only training A/B are accessible here. Validate C once, after
@@ -139,7 +191,7 @@ class Job:
                 with ThreadPoolExecutor(max_workers=min(4,self.engine.threads,len(ids))) as pool:
                     for i,d,sc in pool.map(original_score,ids):
                         if d is None:valid[i]=False;score[i]=INVALID
-                        else:audio_metrics[i]=d;score[i]=.68*score[i]+.32*sc
+                        else:audio_metrics.setdefault(i,{}).update(d);score[i]=.68*score[i]+.32*sc
         # Commit counts, candidate identities, elites and checkpoint together.
         # A power cut can lose at most one executing batch, not a whole night.
         with self.db:
@@ -160,14 +212,14 @@ class Job:
             self.state['invalid_streak']=self.state['invalid_streak']+1 if stage==0 and not valid.any() else (0 if stage==0 else self.state['invalid_streak'])
             self.put('state',self.state)
         self.progress(stage,family,n,int(valid.sum()),strategy)
-        if self.state['invalid_streak']>=5:
-            raise RuntimeError('Five consecutive coarse batches returned no meaningful results. Stopped to avoid wasting computation. Inspect data-report and log.')
+        if self.state['invalid_streak']>=12:
+            raise RuntimeError('Twelve consecutive coarse batches returned no meaningful results. Stopped to avoid wasting computation. Inspect data-report and log.')
         return n
     def progress(self,stage,family,n,valid,strategy):
         totals=[self.count(i) for i in range(3)]
         counts=[dict(family=FAMILIES[i],coarse=self.state['counts'][0][i],
                      valid=self.state['valid_counts'][0][i],
-                     best=[(self.rows(s,i,1)[0][1] if self.rows(s,i,1) else None) for s in range(3)]) for i in range(5)]
+                     best=[(self.rows(s,i,1)[0][1] if self.rows(s,i,1) else None) for s in range(3)]) for i in range(NF)]
         speed=(totals[0]-self.started_count)/max(time.monotonic()-self.started,1e-6)
         best=self.rows(2,limit=1)
         native=None
@@ -187,74 +239,98 @@ class Job:
         m=json.loads(r[0][3]);a=m['late_a']
         early=np.mean(np.abs(a['envelope_delta_db'][:3]));late=np.mean(np.abs(a['envelope_delta_db'][4:]))
         band=np.mean(np.abs(a['band_delta_db']))
+        if m.get('hf_resonance',{}).get('penalty',0)>.1:return 'spectrum'
         return ('attack','decay','spectrum')[int(np.argmax([early,late,band]))]
     def choose_coarse(self,limit=None):
-        todo=[i for i in range(5) if self.state['initial'][i]<self.quota[i]]
-        if todo:
-            # Interleave families, with exact initial quotas.
-            family=min(todo,key=lambda i:self.state['initial'][i]/max(self.quota[i],1))
-            n=min(self.batch,self.quota[family]-self.state['initial'][family]); initial=True;strategy='random'
-        else:
-            self.state['phase']='evolution';family=self.state['round']%5;self.state['round']+=1;n=self.batch;initial=False
-            cycle=self.state['cycle'];stale=self.state['stagnation'][family]
-            strategy='topology' if stale>=2 else self.residual_strategy(family)
-            if cycle%5==0:strategy='mixed'
-        if limit is not None:n=min(n,limit)
-        rng=self.rng(0,family);parents=self.rows(1,family,12)+self.rows(0,family,24)
+        # Round-robin family coverage plus early mutations; quotas now report
+        # exploratory budget, never force a million random trials first.
+        family=self.state['round']%NF
+        self.state['round']+=1
+        n=self.batch if limit is None else min(self.batch,limit)
+        initial=self.state['initial'][family]<self.quota[family]
+        if initial:n=min(n,self.quota[family]-self.state['initial'][family])
+        rng=self.rng(0,family)
+        parents=self.rows(1,family,12)+self.rows(0,family,24)
+        self.state['phase']='adaptive'
+        kind=self.residual_strategy(family) if parents else 'mixed'
+        stale=self.state['stagnation'][family]
         def pool():
-            for j in range(n*6):
-                if initial or not parents or rng.random()<(.45 if self.state['stagnation'][family]>=3 else .2):
-                    yield generate(family,rng)
+            # Try old leader geometries before random variants.
+            yield from self.legacy.get(family,[])
+            for j in range(n*8):
+                if not parents or rng.random()<(.4 if stale>=3 else .25):
+                    c=generate(family,rng)
+                    yield seed_delays(c,self.priors,rng) if rng.random()<.55 else c
                 else:
                     p=self.candidate(parents[int(rng.integers(len(parents)))])
-                    kind=strategy if rng.random()<.6 else 'mixed'
-                    yield mutate(p,rng,kind,scale=min(3.,1.+.25*self.state['stagnation'][family]))
+                    if len(parents)>=3 and rng.random()<.25:
+                        a,b=[self.candidate(parents[int(i)]) for i in rng.choice(len(parents),2,replace=False)]
+                        q=differential(p,a,b,rng)
+                        if q is not None:yield q;continue
+                    yield mutate(p,rng,'topology' if stale>=2 and rng.random()<.5 else kind if rng.random()<.5 else 'mixed',min(2.5,1+.2*stale))
         c,k=self.distinct(0,pool(),n)
-        if not k:raise RuntimeError('Candidate generator stalled (duplicate architectures)')
-        self.batch_eval(0,family,c,k,strategy,initial)
-    def refine(self,stop,medium_count=12,native_count=2):
-        # Preserve one archive per family at each fidelity. A good coarse
-        # score can never silently displace all other architecture families.
+        if not k:raise RuntimeError('Candidate generator stalled')
+        self.batch_eval(0,family,c,k,'adaptive:explore/DE/local',initial)
+
+    def refine(self,stop,medium_count=8,native_count=2):
         cycle=self.state['cycle']+1
-        for family in range(5):
+        # Short 96k search covers every family, while longer real-audio
+        # verification rotates through families. Staged scores are distinct.
+        for family in range(NF):
             if stop():return False
             rng=self.rng(1,family);coarse=self.rows(0,family,TOP[0]);parents=self.rows(1,family,TOP[1])
             if not coarse:continue
-            strategy=self.residual_strategy(family);stale=self.state['stagnation'][family]
-            kind='topology' if stale>=2 else strategy
-            pool=[self.candidate(r) for r in coarse[:max(2,medium_count//2)]]
+            kind=self.residual_strategy(family);stale=self.state['stagnation'][family]
+            if stale>=2:kind='topology'
+            pool=[self.candidate(r) for r in coarse[:2]]
+            if cycle==1:
+                pool.extend(self.legacy.get(family,[])[:1])
+                if family==5:pool.insert(1,mutate(pool[0],rng,'topology',1.))
             if parents:
-                for j in range(medium_count*2):
-                    p=self.candidate(parents[int(rng.integers(len(parents)))])
-                    pool.append(mutate(p,rng,('local' if j%3==0 else kind),scale=min(3.,1+.25*stale)))
-            else:pool.extend(self.candidate(r) for r in coarse)
+                lead=self.candidate(parents[0])
+                pool=coordinate_pair(lead,rng)+pool
+                if family==5:
+                    fitted=graph_output_fit(self.engine,lead,self.cases[1])
+                    if fitted is not None:pool.insert(0,fitted)
+                # Symmetric 1-sample finite moves at native rate (integer
+                # coordinate search); then continuous coefficients and DE.
+                for j in range(medium_count*3):
+                    p=self.candidate(parents[int(rng.integers(len(parents)))]) if j%4 else lead
+                    if j%4==1 and len(parents)>=3:
+                        u,v=[self.candidate(parents[int(i)]) for i in rng.choice(len(parents),2,replace=False)]
+                        q=differential(p,u,v,rng)
+                        if q is not None:pool.append(q);continue
+                    pool.append(mutate(p,rng,'local' if j%3==0 else kind, min(2.,1+.2*stale)))
+            pool.extend(self.candidate(r) for r in coarse)
             c,k=self.distinct(1,pool,medium_count)
-            if k:self.batch_eval(1,family,c,k,'refine:'+kind)
-            if stop():return False
-            medium=self.rows(1,family,TOP[1]);native=self.rows(2,family,TOP[2])
-            if not medium:continue
-            # Every cycle sends promoted candidates to 96 kHz; additionally
-            # mutate best native coefficients at native single-sample scale.
-            pool=[self.candidate(r) for r in medium[:4]] if not native else []
-            if native:
-                for r in native[:2]:
-                    for j in range(4):
-                        pool.append(mutate(self.candidate(r),rng,'local' if j%2==0 else kind,.7))
-                # Interleave one promotion and one fine native mutation.
-                pool=[self.candidate(r) for r in medium[:1]]+pool+[self.candidate(r) for r in medium[1:4]]
-            c,k=self.distinct(2,pool,native_count)
-            if k:self.batch_eval(2,family,c,k,'native:promote/local')
+            if k:self.batch_eval(1,family,c,k,'96k-short:'+kind)
             leader=self.rows(1,family,1)
             now=leader[0][1] if leader else None;prev=self.state['old_best'][family]
             self.state['stagnation'][family]=self.state['stagnation'][family]+1 if now is None or (prev is not None and prev-now<1e-4) else 0
             self.state['old_best'][family]=now
             with self.db:self.put('state',self.state)
+        # Rotate full checks fairly, giving one extra slot to strongest
+        # short-rate family every third cycle. Never rank across fidelities.
+        families=[(2*(cycle-1))%NF,(2*(cycle-1)+1)%NF]
+        if cycle==1 or cycle%3==0:
+            best=self.rows(1,limit=1)
+            if best and best[0][4] not in families:families.append(best[0][4])
+        for family in families:
+            if stop():return False
+            medium=self.rows(1,family,TOP[1]);native=self.rows(2,family,TOP[2])
+            if not medium:continue
+            rng=self.rng(2,family);pool=[self.candidate(r) for r in medium[:6]]
+            if native:
+                pool.insert(1,mutate(self.candidate(native[0]),rng,'local',.7))
+            c,k=self.distinct(2,pool,native_count)
+            if k:self.batch_eval(2,family,c,k,'96k-full:audio')
         self.state['cycle']=cycle;self.state['last_refine']=self.count(0)
         with self.db:self.put('state',self.state)
         self.export()
         self.progress(2,0,0,0,'cycle complete')
         say(f'Refinement cycle {cycle} complete.')
         return True
+
     def export(self):
         def record(r):
             c=self.candidate(r)
@@ -264,10 +340,10 @@ class Job:
                    delays_samples_96k=np.rint(p[12:12+ln]*96000).astype(int).tolist(),
                    line_feedback=p[44:44+ln].tolist(),input_L=p[76:76+ln].tolist(),input_R=p[108:108+ln].tolist(),
                    output_L=p[140:140+ln].tolist(),output_R=p[172:172+ln].tolist()))
-            return dict(id=r[0].hex(),score=r[1],family=FAMILIES[r[4]],abi=6001,header=c[:30].tolist(),networks=nets,
+            return dict(id=r[0].hex(),score=r[1],family=FAMILIES[r[4]],abi=ABI,header=c[:30].tolist(),networks=nets,graph=c[LEGACY_SIZE:].tolist(),
                         training_metrics=json.loads(r[3]))
         allbest=[]
-        for family in range(5):
+        for family in range(NF):
             r=self.rows(2,family,1)
             if r:allbest.append(record(r[0]))
         if allbest:atomic_json(self.folder/'best-families.json',allbest)
@@ -276,6 +352,8 @@ class Job:
         # Compact, append-only numeric improvement history, safe to share.
         history=self.db.execute('SELECT id,time,stage,family,n,valid,best,strategy FROM history ORDER BY id').fetchall()
         atomic_json(self.folder/'history.json',history)
+        short=self.rows(1,limit=1)
+        if short:atomic_json(self.folder/'best-short-96k.json',record(short[0]))
     def training_target(self):
         r=self.rows(2,limit=1)
         if not r:return False
@@ -350,8 +428,18 @@ def wake_lock():
     finally:
         if os.name=='nt':ctypes.windll.kernel32.SetThreadExecutionState(0x80000000)
 
+def project_folder(path):
+    p=Path(path).resolve()
+    db=p/'search.sqlite3'
+    if db.is_file():
+        with contextlib.closing(sqlite3.connect(db.as_uri()+'?mode=ro',uri=True)) as c:
+            row=c.execute("SELECT v FROM meta WHERE k='identity'").fetchone()
+            if row and json.loads(row[0]).get('version','').startswith('1.'):
+                return p/'v2'
+    return p
+
 def run(args):
-    folder=Path(args.project).resolve();folder.mkdir(parents=True,exist_ok=True)
+    folder=project_folder(args.project);folder.mkdir(parents=True,exist_ok=True)
     with ProjectLock(folder),wake_lock():
         stop_path=folder/'pause.request'
         if stop_path.exists() and not args.pause_prepared:stop_path.unlink()
@@ -366,6 +454,7 @@ def run(args):
             finally:job.db.close()
             return
         start=job.count(0);end=start+args.max_candidates if args.max_candidates else None
+        reason='candidate limit or frozen threshold check'
         try:
             while not stop():
                 if end is not None and job.count(0)>=end:break
@@ -379,18 +468,19 @@ def run(args):
                         break
             if not stop() and args.final_refine and job.count(0)>job.state['last_refine']:
                 job.refine(stop,args.medium_count,args.native_count)
-        except KeyboardInterrupt:say('Interrupted; last atomic checkpoint retained.')
+        except KeyboardInterrupt:
+            reason='keyboard interrupt';say('Interrupted; last atomic checkpoint retained.')
         finally:
             job.export();job.db.close()
-        say('Search stopped. All committed batches can be resumed.')
+        say('Search stopped: '+('pause.request received' if stop() else reason)+'. All committed batches can be resumed.')
 
 def parser():
     p=argparse.ArgumentParser()
     p.add_argument('--data',required=True);p.add_argument('--project',required=True)
-    p.add_argument('--threads',type=int,default=6);p.add_argument('--batch',type=int,default=128)
+    p.add_argument('--threads',type=int,default=6);p.add_argument('--batch',type=int,default=32)
     p.add_argument('--seed',type=int,default=20261207);p.add_argument('--initial-budget',type=int,default=1000000)
-    p.add_argument('--refine-every',type=int,default=16000)
-    p.add_argument('--medium-count',type=int,default=12);p.add_argument('--native-count',type=int,default=2)
+    p.add_argument('--refine-every',type=int,default=384)
+    p.add_argument('--medium-count',type=int,default=8);p.add_argument('--native-count',type=int,default=1)
     p.add_argument('--max-candidates',type=int,default=0,help='0 = run indefinitely')
     p.add_argument('--pause-prepared',action='store_true',help=argparse.SUPPRESS)
     p.add_argument('--validate',action='store_true');p.add_argument('--no-auto-confirm',dest='auto_confirm',action='store_false')

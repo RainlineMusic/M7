@@ -53,6 +53,8 @@ struct NetConfig {
     std::array<float,kMaxLines> wBL{},wBR{},wCL{},wCR{};
     std::array<float,kMaxLines*kMaxLines> dense{};
     std::array<float,kMaxLines> filterBound{}, tapGain{};
+    struct Rotation {int a,b;float co,si;};
+    std::array<Rotation,128> rotations{};int rotationCount=0;
 };
 
 struct Evaluator {
@@ -82,6 +84,9 @@ struct Evaluator {
     float weakCoupling=.12f, weakCo=1.f,weakSi=0.f;
     float rtDelayExponent=0.f, tapMix=0.f, outputAp=0.f, stereoCo=1.f,stereoSi=0.f;
     int outputStages=0;
+    float graphFeed[kMaxNetworks][kMaxNetworks]{},graphIn[kMaxNetworks]{},graphOut[kMaxNetworks]{};
+    struct Edge {int a,b;float co,si;};
+    std::array<Edge,28> edges{};int edgeCount=0;
     float sizeExponent=0.f,rtExponent=1.f,diffusionExponent=1.f,densityExponent=0.f;
     float vlfBaseGain=.15f,controlRt=2.f,controlSize=12.f,controlDiffusion=5.f,controlDensity=5.f,vlfLevelDb=0.f;
     std::array<float,kSources*kDestinations> pathOutputGain{1.f,1.f,1.f,1.f};
@@ -138,7 +143,7 @@ struct Evaluator {
     }
     bool configure(const float* c) {
         for(int i=0;i<kCandidateSize;++i)if(!std::isfinite(c[i])||std::abs(c[i])>1.e8f)return false;
-        family=std::max(0,std::min(4,int(std::lround(c[7]))));
+        family=std::max(0,std::min(5,int(std::lround(c[7]))));
         networks=std::max(1,std::min(kMaxNetworks,int(std::lround(c[0]))));
         diffType=std::max(0,std::min(3,int(std::lround(c[1]))));
         stages=std::max(0,std::min(kMaxStages,int(std::lround(c[2]))));
@@ -161,7 +166,19 @@ struct Evaluator {
         if(family==1){networks=1;diffType=0;stages=0;}
         if(family==2){diffType=1;stages=std::max(1,stages);outputStages=std::max(1,outputStages);}
         if(family==3){diffType=2;stages=std::max(1,stages);}
-        if(family==4){networks=std::max(2,networks);}
+        if(family>=4){networks=std::max(2,networks);}
+        edgeCount=0;
+        if(family==5){
+            const float* g=c+kLegacySize;
+            for(int i=0;i<networks;++i){
+                graphIn[i]=clampf(g[64+i],-2.f,2.f);graphOut[i]=clampf(g[72+i],-2.f,2.f);
+                for(int j=i+1;j<networks;++j){
+                    graphFeed[i][j]=clampf(g[i*8+j],-1.f,1.f);
+                    float a=clampf(g[j*8+i],-1.55f,1.55f);
+                    if(std::abs(a)>1.e-6f)edges[edgeCount++]={i,j,std::cos(a),std::sin(a)};
+                }
+            }
+        }
         modDepthMs=clampf(c[9],0.f,1.5f);modRateHz=clampf(c[10],.05f,4.f);
         int requestedDivisor=int(std::lround(c[11]));
         if(requestedDivisor!=1&&requestedDivisor!=2&&requestedDivisor!=4&&requestedDivisor!=8)requestedDivisor=1;
@@ -229,6 +246,20 @@ struct Evaluator {
         // Separate low-frequency recursive branch. It has its own delay state
         // and decay mapping; it is not an LP filter attached to the main tank.
         separateVlfAlpha=0.f;separateVlfGain=0.f;separateVlfInput.fill(0.f);
+        if(family==5 && edgeCount>0){
+            // A feedforward edge can participate in a cycle through a return
+            // rotation. Bound its operator norm conservatively (two channels,
+            // two taps). Scale edges and the recurrent gains to joint margin.
+            double bound=0.;
+            for(int i=0;i<networks;++i)for(int j=i+1;j<networks;++j)
+                bound+=4.*std::abs(graphFeed[i][j])*net[i].gain;
+            const float edgeScale=float(std::min(1.,.12/std::max(bound,1.e-30)));
+            const float margin=float(1.-std::min(bound,.12));
+            for(int i=0;i<networks;++i){
+                for(int j=i+1;j<networks;++j)graphFeed[i][j]*=edgeScale;
+                for(int li=0;li<net[i].lines;++li){net[i].feedback[li]*=margin;net[i].gLow[li]*=margin;net[i].gHigh[li]*=margin;}
+            }
+        }
         if(networks>0&&net[0].vlfHz>0.f){
             const NetConfig& q=net[0];
             const float cutoff=clampf(q.vlfHz,12.f,std::min(250.f,float(dspFs*.20)));
@@ -269,6 +300,14 @@ struct Evaluator {
         }
         auto normalise=[&](std::array<float,kMaxLines>& v){double e=0.;for(int i=0;i<q.lines;++i)e+=double(v[i])*v[i];const float k=float(1./std::sqrt(std::max(e,1.e-20)));for(int i=0;i<q.lines;++i)v[i]*=k;};
         normalise(q.bL);normalise(q.bR);normalise(q.cL);normalise(q.cR);
+        q.rotationCount=0;
+        auto addRotation=[&](int a,int b,float angle){q.rotations[q.rotationCount++]={a,b,std::cos(angle),std::sin(angle)};};
+        if(q.matrix==4){
+            const int n=q.lines;
+            for(int step=1;step<n;step*=2)for(int base=0;base<n;base+=2*step)for(int j=0;j<step&&base+j+step<n;++j)
+                addRotation(base+j,base+j+step,float((unit(q.seed+uint32_t(step*79+j*17+base*3))*1.6-.8)*kPi/2.));
+        }
+        if(q.matrix==5)for(int i=0;i+1<q.lines;i+=2)addRotation(i,i+1,float((unit(q.seed+uint32_t(i*29+31))*1.8-.9)*kPi/2.));
         // Matrix modes are generated as orthogonal transforms at runtime.
         // Dense DCT uses a precomputed orthonormal cosine matrix. Other modes
         // use factored orthogonal transforms and need no candidate IR data.
@@ -306,12 +345,10 @@ struct Evaluator {
             if(power){for(int step=1;step<n;step*=2)for(int base=0;base<n;base+=2*step)for(int j=0;j<step;++j){float a=x[base+j],b=x[base+j+step];x[base+j]=a+b;x[base+j+step]=a-b;}const float k=1.f/std::sqrt(float(n));for(int i=0;i<n;++i)x[i]*=k;return;}
         }
         if(q.matrix==1){float dot=0.f;for(int i=0;i<n;++i)dot+=q.house[i]*x[i];const float k=2.f*dot/float(n);for(int i=0;i<n;++i)x[i]-=k*q.house[i];return;}
-        if(q.matrix==4){
-            for(int step=1;step<n;step*=2)for(int base=0;base<n;base+=2*step)for(int j=0;j<step&&base+j+step<n;++j){
-                const float ang=float((unit(q.seed+uint32_t(step*79+j*17+base*3))*1.6-.8)*kPi/2.);const float co=std::cos(ang),si=std::sin(ang);float a=x[base+j],b=x[base+j+step];x[base+j]=co*a+si*b;x[base+j+step]=-si*a+co*b;
-            }return;
+        if(q.matrix==4||q.matrix==5){
+            for(int i=0;i<q.rotationCount;++i){const auto& r=q.rotations[i];float a=x[r.a],b=x[r.b];x[r.a]=r.co*a+r.si*b;x[r.b]=-r.si*a+r.co*b;}
+            return;
         }
-        if(q.matrix==5){for(int i=0;i+1<n;i+=2){const float ang=float((unit(q.seed+uint32_t(i*29+31))*1.8-.9)*kPi/2.);const float co=std::cos(ang),si=std::sin(ang);float a=x[i],b=x[i+1];x[i]=co*a+si*b;x[i+1]=-si*a+co*b;}return;}
         std::array<float,kMaxLines> y{};
         for(int row=0;row<n;++row){float s=0.f;for(int col=0;col<n;++col)s+=q.dense[row*kMaxLines+col]*x[col];y[row]=s;}
         for(int i=0;i<n;++i)x[i]=y[i];
@@ -354,6 +391,7 @@ struct Evaluator {
         // The rotation is orthogonal, so the cross-stereo links change routing
         // and modal structure without adding energy or compromising stability.
 
+        if(family!=5){
         for(int ni=0;ni<networks;++ni){
             const NetConfig& q=net[ni];
             std::array<std::array<float,kMaxLines>,kSources> delayed{},feedback{};
@@ -398,6 +436,64 @@ struct Evaluator {
                     out[src][0]+=q.gain*sums[src][0];out[src][1]+=q.gain*sums[src][1];
                 }
             }
+        }
+        }else{
+        using Vec=std::array<std::array<float,kMaxLines>,kSources>;
+        std::array<Vec,kMaxNetworks> dAll{},fAll{};
+        float sumsAll[kMaxNetworks][kSources][kDestinations]{};
+        for(int ni=0;ni<networks;++ni){
+            const NetConfig& q=net[ni];
+            auto& delayed=dAll[ni];auto& feedback=fAll[ni];
+            for(int src=0;src<kSources;++src){
+                for(int li=0;li<q.lines;++li){
+                    const int slot=netSlot(src,ni,li);const float offset=modOffset[ni][li];
+                    const int whole=int(std::floor(offset));const float frac=offset-whole;
+                    const float d=offset==0.f?read(slot,q.delay[li]):readFrac(slot,q.delay[li]+whole,frac);delayed[src][li]=d;
+                    const float low=lpLow[src][ni][li]+q.aLow[li]*(d-lpLow[src][ni][li]);lpLow[src][ni][li]=low;
+                    const float gm=q.feedback[li],gl=q.gLow[li],gh=q.gHigh[li];
+                    const float mid=gm*d+(gl-gm)*low;
+                    const float high=lpHigh[src][ni][li]+q.aHigh[li]*(mid-lpHigh[src][ni][li]);lpHigh[src][ni][li]=high;
+                    feedback[src][li]=high+(gh/std::max(gm,1.e-20f))*(mid-high);
+                    const float tap=d+q.tapGain[li]*read(slot,std::max(2,q.delay[li]/2));
+                    sumsAll[ni][src][0]+=tap*q.cL[li];sumsAll[ni][src][1]+=tap*q.cR[li];
+                }
+                matrixMix(q,feedback[src]);
+                if(family!=0)for(int li=0;li+1<q.lines;li+=2){
+                    float a=feedback[src][li],b=feedback[src][li+1];
+                    feedback[src][li]=stereoCo*a+stereoSi*b;feedback[src][li+1]=-stereoSi*a+stereoCo*b;
+                }
+            }
+        }
+        // Orthogonal inter-tank couplings preserve the norm of the filtered
+        // feedback vector. DAG edges only add feedforward excitation.
+        if(family==5)for(int e=0;e<edgeCount;++e){
+            const auto& edge=edges[e];
+            const int n=std::min(net[edge.a].lines,net[edge.b].lines);
+            for(int src=0;src<kSources;++src)for(int li=0;li<n;++li){
+                float& a=fAll[edge.a][src][li];float& b=fAll[edge.b][src][li];
+                float aa=a,bb=b;a=edge.co*aa+edge.si*bb;b=-edge.si*aa+edge.co*bb;
+            }
+        }
+        for(int ni=0;ni<networks;++ni){
+            const NetConfig& q=net[ni];
+            for(int src=0;src<kSources;++src){
+                float ex[2]{};
+                for(int ch=0;ch<2;++ch){
+                    ex[ch]=(family==4&&ni>0)?cascadeFeed[src][ch]:excitation[src][ch];
+                    if(family==5){
+                        ex[ch]*=graphIn[ni];
+                        for(int j=0;j<ni;++j)ex[ch]+=graphFeed[j][ni]*net[j].gain*sumsAll[j][src][ch];
+                    }
+                }
+                for(int li=0;li<q.lines;++li)
+                    write(netSlot(src,ni,li),fAll[ni][src][li]+q.bL[li]*ex[0]+q.bR[li]*ex[1]);
+                for(int ch=0;ch<2;++ch){
+                    float v=q.gain*sumsAll[ni][src][ch];
+                    if(family==4&&ni+1<networks)cascadeFeed[src][ch]=v;
+                    else out[src][ch]+=v*(family==5?graphOut[ni]:1.f);
+                }
+            }
+        }
         }
         for(int src=0;src<kSources;++src)for(int ch=0;ch<kDestinations;++ch)
             for(int st=0;st<outputStages;++st)out[src][ch]=allpass(src,ch,st,out[src][ch],2);
@@ -516,7 +612,7 @@ int renderAudio(double sampleRate,const float* candidate,const float* input,int 
 }
 }
 
-R7_API int r7_optimizer_abi(){return 6001;}
+R7_API int r7_optimizer_abi(){return 6002;}
 R7_API int r7_optimizer_size(){return r7search::kCandidateSize;}
 R7_API int r7_optimizer_metrics(){return r7search::kMetricCount;}
 R7_API int r7_architecture_search_batch(double sampleRate,const float* candidates,

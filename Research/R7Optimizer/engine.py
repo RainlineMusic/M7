@@ -6,9 +6,9 @@ import numpy as np
 
 HERE=Path(__file__).resolve().parent
 GLOBAL=30;LINES=32;NETWORKS=8;HEADER=12;STRIDE=HEADER+6*LINES
-SIZE=GLOBAL+NETWORKS*STRIDE;METRICS=57;ABI=6001
-FAMILIES=('Independent multitap loops','Weakly coupled loops','FDN / feedforward / output AP','Nested all-pass','Cascaded networks')
-QUOTAS=(350,250,150,150,100)
+LEGACY_SIZE=GLOBAL+NETWORKS*STRIDE;SIZE=LEGACY_SIZE+80;METRICS=57;ABI=6002
+FAMILIES=('Independent multitap loops','Weakly coupled loops','FDN / feedforward / output AP','Nested all-pass','Cascaded networks','Graph: coupled tanks')
+QUOTAS=(150,150,180,180,100,240)
 INVALID=1.e6
 def net(c,i):return c[GLOBAL+i*STRIDE:GLOBAL+(i+1)*STRIDE]
 def db(x):return 20*np.log10(np.maximum(x,1.e-12))
@@ -65,7 +65,7 @@ def generate(family,rng):
     generate per-line coefficients. Mutations can then refine individual lines.
     """
     c=np.zeros(SIZE,np.float32)
-    nets=1 if family in (0,1) else int(rng.integers(2 if family==4 else 1,5))
+    nets=1 if family in (0,1) else int(rng.integers(2 if family>=4 else 1,5))
     c[:30]=[nets,0 if family<2 else int(rng.integers(1,4)),0 if family<2 else int(rng.integers(1,7)),
       np.exp(rng.uniform(np.log(.00025),np.log(.035))),rng.random(),rng.uniform(.12,.85),
       rng.uniform(-.5,.5),family,rng.integers(1,2**24),0.,.35,rng.choice([1,1,1,2,4]),
@@ -91,6 +91,13 @@ def generate(family,rng):
         p[HEADER+LINES:HEADER+LINES+n]=rng.uniform(.94,1.,n)
         for k in range(4):
             p[HEADER+(2+k)*LINES:HEADER+(2+k)*LINES+n]=np.exp(rng.normal(0,.25,n)).clip(.25,2.5)
+    if family==5:
+        g=c[LEGACY_SIZE:];m=g[:64].reshape(8,8)
+        for i in range(nets):
+            g[64+i]=rng.uniform(.2,1.);g[72+i]=rng.uniform(-1.,1.)
+            for j in range(i+1,nets):
+                if rng.random()<.45:m[i,j]=rng.uniform(-.6,.6)
+                if rng.random()<.45:m[j,i]=rng.uniform(-.5,.5)
     return canonical(c)
 
 def canonical(c):
@@ -101,7 +108,7 @@ def canonical(c):
     if family<2:n=1;c[1:3]=0
     if family==2:c[1]=1;c[2]=max(1,c[2]);c[28]=max(1,c[28])
     if family==3:c[1]=2;c[2]=max(1,c[2])
-    if family==4:n=max(2,n)
+    if family>=4:n=max(2,n)
     c[0]=n
     if family==0:c[6]=0
     if c[28]==0:c[29]=.5
@@ -119,6 +126,14 @@ def canonical(c):
         if p[1]==0 and ln&(ln-1):p[1]=1
         for j in range(6):p[HEADER+j*LINES+ln:HEADER+(j+1)*LINES]=0
         p[HEADER:HEADER+ln]=np.round(p[HEADER:HEADER+ln]*96000)/96000
+    g=c[LEGACY_SIZE:]
+    if family!=5:g[:]=0
+    else:
+        m=g[:64].reshape(8,8);m[n:,:]=0;m[:,n:]=0;np.fill_diagonal(m,0)
+        g[64+n:72]=0;g[72+n:80]=0
+        m[:]=np.clip(m,-1.,1.);g[64:]=np.clip(g[64:],-2.,2.)
+        if not np.any(abs(g[64:64+n])>.05):g[64]=1
+        if not np.any(abs(g[72:72+n])>.05):g[72]=1
     return c
 
 def key(c):
@@ -135,7 +150,7 @@ def mutate(parent,rng,kind='mixed',scale=1.):
         choice=int(rng.integers(6))
         if family>=2 and choice==0:
             if n<8 and rng.random()<.65:net(c,n)[:]=net(other,0);c[0]=n+1
-            elif n>(2 if family==4 else 1):c[0]=n-1
+            elif n>(2 if family>=4 else 1):c[0]=n-1
         elif choice==1:
             ln=int(rng.choice([4,8,12,16,24,32]));old=int(p[0])
             if ln>old:
@@ -169,6 +184,14 @@ def mutate(parent,rng,kind='mixed',scale=1.):
         c[14]+=rng.normal(0,.12*scale);c[15]+=rng.normal(0,.1*scale);c[16]+=rng.normal(0,.05*scale)
         for k in range(2,6):
             ix=HEADER+k*LINES+int(rng.integers(ln));p[ix]*=np.exp(rng.normal(0,.16*scale))
+    if family==5 and rng.random()<.55:
+        g=c[LEGACY_SIZE:];n=int(c[0]);i,j=rng.choice(n,2,replace=False)
+        if kind=='topology':
+            g[i*8+j]=rng.choice([0.,rng.uniform(-.8,.8)])
+        elif rng.random()<.6:g[i*8+j]+=rng.normal(0,.09*scale)
+        else:g[int(rng.choice([64,72]))+i]+=rng.normal(0,.15*scale)
+        if n>int(parent[0]):
+            g[64+n-1]=.4;g[72+n-1]=.4
     c[3]=np.clip(c[3],.00025,.06);c[4]=np.clip(c[4],0,1);c[5]=np.clip(c[5],.03,.92)
     c[6]=np.clip(c[6],-.95,.95);c[12]=np.clip(c[12],-.3,.85);c[13]=np.clip(c[13],.2,2)
     c[14]=np.clip(c[14],.2,2.5);c[15]=np.clip(c[15],-1,1);c[16]=np.clip(c[16],0,1)
@@ -189,9 +212,11 @@ def condition_score(m,stage):
     env=np.mean(np.abs(np.clip(db(m[:,4:19:2]),-36,36)),axis=1)/18
     band=np.mean(np.abs(np.clip(db(m[:,38:45]),-36,36)),axis=1)/18
     stereo=np.mean(np.abs(np.clip(db(m[:,23:27]),-36,36)),axis=1)/18
-    phase_w=(.48,.67,.84)[stage]
+    phase_w=(.42,.70,.84)[stage]
     structure=.35*level+.28*env+.22*band+.15*stereo
-    return phase_w*(.73*phase+.27*peak)+(1-phase_w)*structure+.26*level
+    # Recover normalized correlation from residual and power ratios.
+    corr=np.clip((1+m[:,2]**2-m[:,0]**2)/(2*np.maximum(m[:,2],1e-9)),-1,1)
+    return phase_w*(.66*phase+.24*peak+.10*(1-corr))+(1-phase_w)*structure+.26*level
 
 def assess(engine,candidates,cases,stage,fit=True):
     c=np.ascontiguousarray(candidates,np.float32).copy();n=len(c)
@@ -210,7 +235,7 @@ def assess(engine,candidates,cases,stage,fit=True):
             dots+=np.where(v[:,None],m[:,49:53],0)*weight
             powers+=np.where(v[:,None],m[:,53:57],0)*weight
             target+=e*weight
-        reg=(3.,2.,1.5)[stage]
+        reg=(2.5,1.5,1.5)[stage]
         sign=np.where(dots<0,-1.,1.)
         prior=sign*np.sqrt(np.maximum(powers*target[None,:],0.))
         gain=(dots+reg*prior)/(powers*(1+reg)+1e-7*target[None,:]+1.e-30)
@@ -229,3 +254,90 @@ def assess(engine,candidates,cases,stage,fit=True):
     if base_ix:valid&=(np.min(levels[base_ix],axis=0)>.25)&(np.max(levels[base_ix],axis=0)<4.)
     score=np.where(valid&np.isfinite(score),score,INVALID)
     return c,score,np.stack(metrics),valid
+
+def seed_delays(c,priors,rng):
+    if not priors:return c
+    c=c.copy()
+    for ni in range(int(c[0])):
+        p=net(c,ni);n=int(p[0])
+        for j in rng.choice(n,min(n,2),replace=False):
+            lag=int(rng.choice(priors))
+            p[HEADER+j]=np.clip((lag+rng.integers(-3,4))/96000,.001,.15)
+    return canonical(c)
+
+def to_graph(c):
+    c=canonical(c);n=max(2,int(c[0]))
+    if c[0]<2:net(c,1)[:]=net(c,0);net(c,1)[2]*=.2
+    c[0]=n;c[7]=5;g=c[LEGACY_SIZE:];g[:]=0
+    g[64:64+n]=1;g[72:72+n]=1
+    return canonical(c)
+
+def differential(parent,a,b,rng):
+    """Continuous differential-evolution move on compatible layouts only."""
+    if any(int(x[0])!=int(parent[0]) or int(x[7])!=int(parent[7]) for x in (a,b)):return None
+    c=parent.copy();ids=[3,4,5,6,12,13,14,15,16,26,27,29]
+    for i in range(int(c[0])):
+        p=net(c,i)
+        if int(net(a,i)[0])!=int(p[0]) or int(net(b,i)[0])!=int(p[0]):return None
+        off=GLOBAL+i*STRIDE;ids+=list(range(off+2,off+8))
+        ids+=list(range(off+HEADER,off+HEADER+int(p[0])))
+    if int(c[7])==5:ids+=list(range(LEGACY_SIZE,SIZE))
+    ids=np.array(ids);ids=ids[rng.random(len(ids))<.35]
+    if not len(ids):return None
+    c[ids]+=rng.uniform(.3,.8)*(a[ids]-b[ids])
+    c[3:7]=np.clip(c[3:7],[.00025,0,.03,-.95],[.06,1,.92,.95])
+    c[12:17]=np.clip(c[12:17],[-.3,.2,.2,-1,0],[.85,2,2.5,1,1])
+    c[26:30]=np.clip(c[26:30],[-.45,-.9,0,.03],[.65,.9,6,.9])
+    for i in range(int(c[0])):
+        p=net(c,i);p[2:8]=np.clip(p[2:8],[.0001,.08,.15,.12,25,100],[3,12,3,2,1000,20000])
+        p[HEADER:HEADER+int(p[0])]=np.clip(p[HEADER:HEADER+int(p[0])],.001,.15)
+    return canonical(c)
+
+def graph_output_fit(engine,c,cases):
+    """Variable projection of graph output weights (no waveform export).
+
+    A graph's output weights do not feed back into its tanks. The fixed VLF
+    offset is subtracted to expose the linear basis. Fit one vector of weights
+    from both training repeat captures, then rank it on all conditions.
+    """
+    if int(c[7])!=5:return None
+    n=int(c[0]);base=c.copy();base[LEGACY_SIZE+72:LEGACY_SIZE+80]=0
+    # Direct native evaluation deliberately bypasses canonical() so zero output
+    # weights are allowed when constructing the linear basis.
+    cond=next((x for x in cases if x['name']=='late_a'),None)
+    other=next((x for x in cases if x['name']=='late_b'),None)
+    if cond is None or other is None:return None
+    t=cond['target'];rate=cond['fs'];controls=cond['controls']
+    if controls!=other['controls'] or t.shape!=other['target'].shape:return None
+    size=t.shape[1]
+    try:
+        fixed=engine.impulse(base,rate,size,controls).astype(np.float64)
+        cols=[]
+        for i in range(n):
+            q=base.copy();q[LEGACY_SIZE+72+i]=1
+            cols.append((engine.impulse(q,rate,size,controls)-fixed).reshape(-1))
+        A=np.column_stack(cols)
+        y=((t.astype(np.float64)+other['target'])*.5-fixed).reshape(-1)
+        G=A.T@A;ridge=max(float(np.trace(G))/n*1e-3,1e-20)
+        prior=c[LEGACY_SIZE+72:LEGACY_SIZE+72+n].astype(np.float64)
+        w=np.linalg.solve(G+ridge*np.eye(n),A.T@y+ridge*prior)
+        result=c.copy();result[LEGACY_SIZE+72:LEGACY_SIZE+72+n]=np.clip(w,-2,2)
+        return canonical(result)
+    except (RuntimeError,np.linalg.LinAlgError):return None
+
+def coordinate_pair(c,rng):
+    """Rank two symmetric native-rate coordinate moves as ordinary candidates.
+    Neither trial escapes the normal DB accounting or full training score."""
+    ni=int(rng.integers(int(c[0])));off=GLOBAL+ni*STRIDE
+    params=[(3,.00025,.06),(5,.03,.92),(12,-.3,.85),(14,.2,2.5),
+            (26,-.45,.65),(27,-.9,.9),(29,.03,.9),
+            (off+3,.08,12),(off+4,.15,3),(off+5,.12,2),
+            (off+6,25,1000),(off+7,100,20000)]
+    if int(c[7])==5:
+        params += [(LEGACY_SIZE+72+i,-2,2) for i in range(int(c[0]))]
+    i,lo,hi=params[int(rng.integers(len(params)))]
+    center=float(c[i]);h=max(abs(center)*.035,(hi-lo)*.003)
+    out=[]
+    for sign in (-1,1):
+        q=c.copy();q[i]=np.clip(center+sign*h,lo,hi);out.append(canonical(q))
+    return out

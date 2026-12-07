@@ -13,7 +13,7 @@ def worker():
 def launch(smoke=False):
     import tkinter as tk
     from tkinter import ttk,filedialog,messagebox
-    root=tk.Tk();root.title('R7 DSP Optimizer · 1.0');root.geometry('1020x720');root.minsize(900,640)
+    root=tk.Tk();root.title('R7 DSP Optimizer · 2.0');root.geometry('1020x720');root.minsize(900,640)
     style=ttk.Style(root)
     if 'clam' in style.theme_names():style.theme_use('clam')
     style.configure('Title.TLabel',font=('Segoe UI',22,'bold'))
@@ -23,16 +23,16 @@ def launch(smoke=False):
     root.columnconfigure(0,weight=1);root.rowconfigure(3,weight=1)
     header=ttk.Frame(root,padding=(16,12));header.grid(row=0,column=0,sticky='ew')
     ttk.Label(header,text='R7 DSP Optimizer',style='Title.TLabel').pack(anchor='w')
-    ttk.Label(header,text='Автономный поиск чисто алгоритмической архитектуры · 8 / 24 / 96 кГц',style='Hint.TLabel').pack(anchor='w',pady=(3,0))
+    ttk.Label(header,text='Автономный поиск чисто алгоритмической архитектуры · 48 / 96 / 96 кГц',style='Hint.TLabel').pack(anchor='w',pady=(3,0))
     form=ttk.LabelFrame(root,text='Проект и измерения',padding=10);form.grid(row=1,column=0,sticky='ew',padx=16)
     form.columnconfigure(1,weight=1)
-    settings_path=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'Rainline'/'R7DSPOptimizer'/'settings.json'
+    settings_path=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'Rainline'/'R7DSPOptimizer'/'settings-v2.json'
     try:settings=json.loads(settings_path.read_text(encoding='utf-8'))
     except Exception:settings={}
     data=tk.StringVar(value=settings.get('data',''));project=tk.StringVar(value=settings.get('project',str(Path.home()/'R7OptimizerProject')))
     threads=tk.IntVar(value=settings.get('threads',min(6,os.cpu_count() or 6)))
-    batch=tk.IntVar(value=settings.get('batch',128));budget=tk.IntVar(value=settings.get('initial_budget',1000000))
-    refine=tk.IntVar(value=settings.get('refine_every',16000))
+    batch=tk.IntVar(value=settings.get('batch',32));budget=tk.IntVar(value=settings.get('initial_budget',1000000))
+    refine=tk.IntVar(value=settings.get('refine_every',384))
     inputs=[]
     for j,(label,v) in enumerate([('Папка с WAV / ZIP',data),('Папка проекта',project)]):
         ttk.Label(form,text=label).grid(row=j,column=0,sticky='w',padx=(0,10),pady=3)
@@ -49,7 +49,7 @@ def launch(smoke=False):
     dash=ttk.Frame(root,padding=(16,12));dash.grid(row=2,column=0,sticky='ew')
     for i in range(4):dash.columnconfigure(i,weight=1)
     metric_vars=[tk.StringVar(value='—') for _ in range(4)]
-    for i,label in enumerate(('Уникальные варианты','Скорость / с','Проверено 96 кГц','Пик Late A/B · 96 кГц')):
+    for i,label in enumerate(('Уникальные варианты','Скорость / с','96k short / full','Пик Late A/B · 96 кГц')):
         cell=ttk.Frame(dash,padding=(4,5));cell.grid(row=0,column=i,sticky='ew')
         ttk.Label(cell,text=label).pack(anchor='w')
         ttk.Label(cell,textvariable=metric_vars[i],style='Metric.TLabel').pack(anchor='w')
@@ -58,11 +58,11 @@ def launch(smoke=False):
     ttk.Label(dash,textvariable=stage,style='Hint.TLabel').grid(row=2,column=0,columnspan=4,sticky='w')
     middle=ttk.Frame(root,padding=(16,0));middle.grid(row=3,column=0,sticky='nsew')
     middle.columnconfigure(0,weight=1);middle.rowconfigure(1,weight=1)
-    tree=ttk.Treeview(middle,columns=('family','count','valid','coarse','medium','native'),show='headings',height=5)
-    for col,label,width in [('family','Архитектура',300),('count','8 кГц',110),('valid','Валидные',110),('coarse','Score 8k',90),('medium','Score 24k',90),('native','Score 96k',90)]:
+    tree=ttk.Treeview(middle,columns=('family','count','valid','coarse','medium','native'),show='headings',height=6)
+    for col,label,width in [('family','Архитектура',300),('count','48 кГц',110),('valid','Валидные',110),('coarse','Score 48k',90),('medium','96k short',90),('native','96k full',90)]:
         tree.heading(col,text=label);tree.column(col,width=width,anchor='w' if col=='family' else 'e')
     tree.grid(row=0,column=0,sticky='ew')
-    for i,name in enumerate(('Независимые multitap loops','Слабосвязанные loops','FDN + feedforward + выходные AP','Вложенные all-pass','Каскадные сети')):
+    for i,name in enumerate(('Независимые multitap loops','Слабосвязанные loops','FDN + feedforward + выходные AP','Вложенные all-pass','Каскадные сети','Граф связанных сетей')):
         tree.insert('', 'end',iid=str(i),values=(name,'—','—','—','—','—'))
     logframe=ttk.LabelFrame(middle,text='Журнал',padding=5);logframe.grid(row=1,column=0,sticky='nsew',pady=(10,0))
     logframe.rowconfigure(0,weight=1);logframe.columnconfigure(0,weight=1)
@@ -79,6 +79,9 @@ def launch(smoke=False):
         vals=dict(data=data.get().strip(),project=project.get().strip(),threads=threads.get(),batch=batch.get(),initial_budget=budget.get(),refine_every=refine.get())
         if not vals['data'] or not Path(vals['data']).is_dir() or not vals['project']:raise ValueError('Укажите существующую папку измерений и папку проекта.')
         if not 1<=vals['threads']<=16 or not 16<=vals['batch']<=2048 or vals['initial_budget']<5 or vals['refine_every']<100:raise ValueError('Проверьте числовые настройки.')
+        from search import project_folder
+        vals['project']=str(project_folder(vals['project']))
+        project.set(vals['project'])
         Path(vals['project']).mkdir(parents=True,exist_ok=True)
         settings_path.parent.mkdir(parents=True,exist_ok=True);settings_path.write_text(json.dumps(vals,ensure_ascii=False),encoding='utf-8')
         return vals
@@ -120,7 +123,7 @@ def launch(smoke=False):
         (Path(project.get())/'pause.request').touch();stage.set('Остановка после текущей партии и сохранение checkpoint…');pause.configure(state='disabled')
     def update_status(s):
         if 'activity' in s:
-            a=s['activity'];stage.set(f"Обработка {a['batch']} конфигураций · {['8 кГц','24 кГц','96 кГц'][a['stage']]} · {a['family']}")
+            a=s['activity'];stage.set(f"Обработка {a['batch']} конфигураций · {['48 кГц','96 кГц short','96 кГц full'][a['stage']]} · {a['family']}")
             return
         if 'validation' in s:
             a=s['validation'];p=a['original_test_signal']['full']['peak_dbfs']
@@ -128,12 +131,12 @@ def launch(smoke=False):
             stage.set('Независимая проверка завершена; см. validation-96k.json.');return
         metric_vars[0].set(f"{s['evaluated']:,}".replace(',',' '))
         metric_vars[1].set(f"{s['speed_per_second']:.1f}")
-        metric_vars[2].set(str(s['native_evaluated']))
+        metric_vars[2].set(f"{s['medium_evaluated']} / {s['native_evaluated']}")
         native=s.get('native_best')
         if native:metric_vars[3].set(f"{max(native['training_late_a']['peak_dbfs'],native['training_late_b']['peak_dbfs']):.1f} dBFS")
         else:metric_vars[3].set('—')
         progress['value']=100*sum(s['initial_completed'])/max(1,sum(s['initial_quota']))
-        labels=['Грубый отбор 8 кГц','Уточнение 24 кГц','Проверка обучения 96 кГц']
+        labels=['Отбор 48 кГц','Уточнение 96 кГц short','Полная проверка 96 кГц']
         stage.set(f"{labels[s['stage']]} · поколений уточнения: {s['cycles']} · последняя партия {s['valid']}/{s['batch']} · {s['strategy']}")
         for i,f in enumerate(s['families']):
             name=tree.item(str(i),'values')[0];scores=['—' if x is None else f'{x:.4f}' for x in f['best']]

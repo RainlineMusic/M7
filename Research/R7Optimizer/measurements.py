@@ -174,8 +174,10 @@ class Dataset:
         return self._training_audio
 
     def cases(self,stage):
-        if stage==0: fs,seconds,items=8000,.25,self.native[:5]
-        elif stage==1:fs,seconds,items=24000,.8,self.native
+        if stage==0: fs,seconds,items=48000,.18,self.native[:5]
+        elif stage==1:
+            fs,seconds=96000,.48
+            items=[d for i,d in enumerate(self.native) if i<5 or d['name'] in ('size_1','size_24','vlf_9','vlf_18')]
         else:fs,seconds,items=96000,None,self.native
         out=[]
         for d in items:

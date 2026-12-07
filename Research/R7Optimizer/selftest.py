@@ -11,15 +11,18 @@ def require(value,message):
 
 def native_selftest(engine,quick=False,say=print):
     t=time.monotonic();records=[]
-    rates=(8000,96000) if quick else (8000,24000,96000)
-    for family in range(5):
+    rates=(48000,96000) if quick else (8000,24000,48000,96000)
+    for family in range(6):
         c=generate(family,np.random.default_rng(71+family));c[6]=.24 if family else 0
         # Compact geometry that fits the test window for all cascades.
-        c[0]=2 if family==4 else 1
+        c[0]=2 if family>=4 else 1
         for i in range(int(c[0])):
             p=net(c,i);p[0]=4;p[12:16]=np.array([.004,.007,.009,.012]);p[8]=0;p[9]=2;p[2]=.15;p[3]=.8;p[11]=80
+        if family==5:
+            from engine import LEGACY_SIZE
+            g=c[LEGACY_SIZE:];g[:]=0;g[1]=.1;g[8]=.2;g[64:66]=[.8,.5];g[72:74]=[1.,-.6]
         c[28]=1
-        if family in (2,3,4):c[2]=2;c[3]=.001
+        if family in (2,3,4,5):c[2]=2;c[3]=.001
         c[22:26]=[.8,-.4,.5,1.1]
         for fs in rates:
             n=int(fs*.12)

@@ -3,9 +3,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import contextlib,io,json,sqlite3
 import numpy as np
-from engine import Engine,generate,canonical,key
-from search import Job,ProjectLock
+from engine import Engine,generate,canonical,key,graph_output_fit,LEGACY_SIZE,coordinate_pair
+from search import Job,ProjectLock,project_folder
 from measurements import FS
+from identify import spectral_signature
 
 class SyntheticData:
     fingerprint='synthetic-integration-v1'
@@ -15,7 +16,7 @@ class SyntheticData:
         self.e=e;self.c=generate(0,np.random.default_rng(4))
         self.c[11]=1;self.c[22:26]=1
     def cases(self,stage):
-        fs=(8000,24000,96000)[stage];n=int(fs*.15)
+        fs=(48000,96000,96000)[stage];n=int(fs*.15)
         return [dict(name='late_a',target=self.e.impulse(self.c,fs,n),controls=(2,12,5,5,0),fs=fs),
                 dict(name='late_b',target=self.e.impulse(self.c,fs,n),controls=(2,12,5,5,0),fs=fs)]
     def training_audio(self):
@@ -57,5 +58,31 @@ def test():
             assert j.db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
             j.export();assert (p/'history.json').is_file()
             j.db.close()
+    # The new graph's same two output weights can be recovered from both
+    # training repeats, without storing samples in its configuration.
+    rng=np.random.default_rng(50);g=generate(5,rng)
+    g[11]=1;g[22:26]=1
+    n=int(g[0]);g[LEGACY_SIZE+72:LEGACY_SIZE+72+n]=np.linspace(.2,1,n)
+    h=e.impulse(g,96000,24000)
+    cases=[dict(name=name,target=h,controls=(2,12,5,5,0),fs=96000) for name in ('late_a','late_b')]
+    wrong=g.copy();wrong[LEGACY_SIZE+72:LEGACY_SIZE+72+n]=-.5
+    q=graph_output_fit(e,wrong,cases);assert q is not None
+    assert np.linalg.norm(e.impulse(q,96000,24000)-h)<.2*np.linalg.norm(e.impulse(wrong,96000,24000)-h)
+    assert len(coordinate_pair(g,rng))==2
+    noise=rng.normal(size=(4,48000));tones=noise.copy()+3*np.sin(2*np.pi*7000*np.arange(48000)/96000)
+    a=spectral_signature(noise,96000);b=spectral_signature(tones,96000)
+    assert b[3]>a[3],(a,b)
+    with TemporaryDirectory() as tmp:
+        p=Path(tmp);old=p/'search.sqlite3'
+        with sqlite3.connect(old) as conn:
+            conn.execute('CREATE TABLE meta(k TEXT,v TEXT)')
+            conn.execute('INSERT INTO meta VALUES(?,?)',('identity',json.dumps(dict(version='1.0.0',dataset=d.fingerprint))))
+            conn.execute('CREATE TABLE elite(stage INT,family INT,score REAL,c BLOB)')
+            conn.execute('INSERT INTO elite VALUES(?,?,?,?)',(2,0,.01,d.c[:LEGACY_SIZE].astype('<f4').tobytes()))
+        original=old.read_bytes();folder=project_folder(p);assert folder==p/'v2'
+        folder.mkdir();j=Job(folder,e,d,4,17,40)
+        assert len(j.legacy[0])==1 and j.count(0)==0
+        j.db.close();assert old.read_bytes()==original
+    print('V2 PASS: graph LS, coordinate probes, HF detector, read-only legacy migration')
     print('INTEGRATION PASS: exact target, dedup, project lock, checkpoint recovery, settings rejection, DB integrity')
 if __name__=='__main__':test()
