@@ -1,0 +1,231 @@
+"""Typed native interface and algorithmic candidate generation."""
+from __future__ import annotations
+import ctypes,sys,hashlib
+from pathlib import Path
+import numpy as np
+
+HERE=Path(__file__).resolve().parent
+GLOBAL=30;LINES=32;NETWORKS=8;HEADER=12;STRIDE=HEADER+6*LINES
+SIZE=GLOBAL+NETWORKS*STRIDE;METRICS=57;ABI=6001
+FAMILIES=('Independent multitap loops','Weakly coupled loops','FDN / feedforward / output AP','Nested all-pass','Cascaded networks')
+QUOTAS=(350,250,150,150,100)
+INVALID=1.e6
+def net(c,i):return c[GLOBAL+i*STRIDE:GLOBAL+(i+1)*STRIDE]
+def db(x):return 20*np.log10(np.maximum(x,1.e-12))
+
+class Engine:
+    def __init__(self,threads=6,path=None):
+        self.threads=max(1,min(16,int(threads)))
+        base=Path(getattr(sys,'_MEIPASS',HERE))
+        path=Path(path) if path else base/('r7optimizer.dll' if sys.platform=='win32' else 'r7optimizer.so')
+        self.path=path;self.digest=hashlib.sha256(path.read_bytes()).hexdigest()
+        self.lib=ctypes.CDLL(str(path.resolve()))
+        for name,expected in [('r7_optimizer_abi',ABI),('r7_optimizer_size',SIZE),('r7_optimizer_metrics',METRICS)]:
+            f=getattr(self.lib,name);f.argtypes=[];f.restype=ctypes.c_int
+            if f()!=expected:raise RuntimeError(f'DLL ABI mismatch: {name}')
+        f32=np.ctypeslib.ndpointer(np.float32,flags='C_CONTIGUOUS')
+        self.lib.r7_architecture_search_batch.argtypes=[ctypes.c_double,f32,f32,ctypes.c_int,ctypes.c_int,f32,ctypes.c_int]
+        self.lib.r7_architecture_search_batch.restype=ctypes.c_int
+        self.lib.r7_architecture_render.argtypes=[ctypes.c_double,f32,f32,ctypes.c_int,f32]
+        self.lib.r7_architecture_render.restype=ctypes.c_int
+
+    def evaluate(self,candidates,cond):
+        c=np.ascontiguousarray(candidates,dtype=np.float32).copy()
+        if c.ndim!=2 or c.shape[1]!=SIZE or not len(c):raise ValueError('Invalid candidate matrix')
+        c[:,17:22]=cond['controls']
+        target=np.ascontiguousarray(cond['target'],np.float32)
+        if target.ndim!=2 or target.shape[0]!=4:raise ValueError('Invalid True Stereo target')
+        n=target.shape[1];m=np.empty((len(c),METRICS),np.float32)
+        rc=self.lib.r7_architecture_search_batch(cond['fs'],c,target,n,len(c),m,self.threads)
+        if rc:raise RuntimeError(f'C++ evaluation failed: {rc}')
+        valid=np.all(np.isfinite(m),axis=1)&(m[:,0]<INVALID)&(m[:,46]<INVALID)
+        return m,valid
+
+    def render(self,c,fs,x,controls=None):
+        c=np.ascontiguousarray(c,np.float32).copy()
+        if c.shape!=(SIZE,):raise ValueError('Invalid candidate')
+        if controls is not None:c[17:22]=controls
+        x=np.ascontiguousarray(x,np.float32)
+        if x.ndim!=2 or x.shape[1]!=2:raise ValueError('Expected interleaved stereo input')
+        y=np.empty_like(x)
+        rc=self.lib.r7_architecture_render(fs,c,x,len(x),y)
+        if rc or not np.isfinite(y).all():raise RuntimeError(f'DSP rendering failed: {rc}')
+        return y
+
+    def impulse(self,c,fs,n,controls=None):
+        x=np.zeros((n,2),np.float32);x[0,0]=1
+        left=self.render(c,fs,x,controls);x[0]=[0,1]
+        right=self.render(c,fs,x,controls)
+        return np.ascontiguousarray(np.concatenate((left.T,right.T)))
+
+def generate(family,rng):
+    """Shared parametric geometry plus reproducible stochastic routing.
+
+    A few dozen controls of topology, delay distribution, decay and filters
+    generate per-line coefficients. Mutations can then refine individual lines.
+    """
+    c=np.zeros(SIZE,np.float32)
+    nets=1 if family in (0,1) else int(rng.integers(2 if family==4 else 1,5))
+    c[:30]=[nets,0 if family<2 else int(rng.integers(1,4)),0 if family<2 else int(rng.integers(1,7)),
+      np.exp(rng.uniform(np.log(.00025),np.log(.035))),rng.random(),rng.uniform(.12,.85),
+      rng.uniform(-.5,.5),family,rng.integers(1,2**24),0.,.35,rng.choice([1,1,1,2,4]),
+      rng.uniform(-.08,.55),rng.uniform(.65,1.35),rng.uniform(.4,2.),rng.uniform(-.8,.8),rng.uniform(.02,.9),
+      2,12,5,5,0,1,1,1,1,rng.uniform(-.05,.45),rng.uniform(-.7,.7),
+      rng.integers(1,4) if family==2 else rng.integers(0,3),rng.uniform(.15,.8)]
+    # Fixed modulation-off measurements initially; no randomized modulation
+    # phase that would invalidate a deterministic impulse null.
+    for i in range(nets):
+        p=net(c,i);n=int(rng.choice([4,8,12,16,24,32] if family<2 else [4,8,12,16]))
+        p[:HEADER]=[n,6 if family==0 else 7 if family==1 else rng.integers(0,6),
+            (rng.uniform(.4,1.2) if family==4 and i<nets-1 else np.exp(rng.uniform(np.log(.006),np.log(.25)))),np.exp(rng.uniform(np.log(.45),np.log(4.))),
+            np.exp(rng.uniform(np.log(.4),np.log(2.3))),np.exp(rng.uniform(np.log(.22),np.log(1.5))),
+            rng.uniform(40,500),rng.uniform(800,14000),rng.integers(0,5),rng.integers(0,5),rng.integers(1,2**24),
+            rng.choice([0.,rng.uniform(30,180)])]
+        # Hypotheses from the measured autocorrelation, mixed with independent
+        # delay geometries. Repeat periods are not asserted to be physical lines.
+        center=rng.uniform(.009,.065);spread=rng.uniform(.2,1.2)
+        d=center*np.exp(rng.uniform(-spread,spread,n))
+        if rng.random()<.45:
+            d[:min(2,n)]=np.array([3707,3822])[:min(2,n)]/96000*rng.uniform(.96,1.04)
+        p[HEADER:HEADER+n]=np.clip(d,.002,.11)
+        p[HEADER+LINES:HEADER+LINES+n]=rng.uniform(.94,1.,n)
+        for k in range(4):
+            p[HEADER+(2+k)*LINES:HEADER+(2+k)*LINES+n]=np.exp(rng.normal(0,.25,n)).clip(.25,2.5)
+    return canonical(c)
+
+def canonical(c):
+    c=np.ascontiguousarray(c,np.float32).copy()
+    for i in (0,1,2,7,8,11,28):c[i]=round(float(c[i]))
+    c[17:22]=[2,12,5,5,0]
+    family=int(c[7]);n=max(1,min(NETWORKS,int(c[0])))
+    if family<2:n=1;c[1:3]=0
+    if family==2:c[1]=1;c[2]=max(1,c[2]);c[28]=max(1,c[28])
+    if family==3:c[1]=2;c[2]=max(1,c[2])
+    if family==4:n=max(2,n)
+    c[0]=n
+    if family==0:c[6]=0
+    if c[28]==0:c[29]=.5
+    if c[1]==0 and c[28]==0:
+        # AP base/spread also affect the independent VLF / weak matrix, so
+        # they cannot be removed wholesale.
+        c[2]=0
+    for i in range(NETWORKS):
+        p=net(c,i)
+        if i>=n:p.fill(0);continue
+        for j in (0,1,8,9,10):p[j]=round(float(p[j]))
+        ln=max(4,min(LINES,int(p[0])));p[0]=ln
+        if family==0:p[1]=6
+        if family==1:p[1]=7
+        if p[1]==0 and ln&(ln-1):p[1]=1
+        for j in range(6):p[HEADER+j*LINES+ln:HEADER+(j+1)*LINES]=0
+        p[HEADER:HEADER+ln]=np.round(p[HEADER:HEADER+ln]*96000)/96000
+    return c
+
+def key(c):
+    a=canonical(c);a[22:26]=1 # analytically fitted, not independent genotype
+    return hashlib.blake2b(a.astype('<f4').tobytes(),digest_size=16).digest()
+
+def mutate(parent,rng,kind='mixed',scale=1.):
+    c=parent.copy();family=int(c[7]);other=generate(family,rng)
+    c[22:26]=1
+    n=int(c[0]);i=int(rng.integers(n));p=net(c,i)
+    if kind=='topology' or (kind=='mixed' and rng.random()<.22):
+        # Architecture-level moves: replace or insert a tank, vary matrix,
+        # routing, all-pass placement, line count. Preserve family semantics.
+        choice=int(rng.integers(6))
+        if family>=2 and choice==0:
+            if n<8 and rng.random()<.65:net(c,n)[:]=net(other,0);c[0]=n+1
+            elif n>(2 if family==4 else 1):c[0]=n-1
+        elif choice==1:
+            ln=int(rng.choice([4,8,12,16,24,32]));old=int(p[0])
+            if ln>old:
+                q=net(other,0)
+                for k in range(6):
+                    default=(.04,.98,1.,1.,1.,1.)[k]
+                    p[HEADER+k*LINES+old:HEADER+k*LINES+ln]=default
+            p[0]=ln
+        elif choice==2:p[1]=rng.integers(0,6);p[8:10]=rng.integers(0,5,2);p[10]=rng.integers(1,2**24)
+        elif choice==3:c[1]=rng.integers(0,4);c[2]=rng.integers(0,7);c[28]=rng.integers(0,7)
+        elif choice==4:c[8]=rng.integers(1,2**24);c[27]=rng.uniform(-.9,.9)
+        else:c[11]=rng.choice([1,2,4,8])
+    elif kind=='spectrum':
+        j=int(rng.choice([4,5,6,7,11]));p[j]*=np.exp(rng.normal(0,.25*scale))
+        if j==11 and p[j]==0:p[j]=rng.uniform(20,180)
+    elif kind=='attack':
+        j=int(rng.choice([3,4,5,12,26,27,29]));c[j]+=rng.normal(0,.12*scale)*max(abs(float(c[j])),.001)
+        ln=int(p[0]);j=int(rng.integers(ln));p[HEADER+j]+=rng.normal(0,.003*scale)
+    elif kind=='decay':
+        j=int(rng.choice([2,3,4,5]));p[j]*=np.exp(rng.normal(0,.22*scale));c[13]+=rng.normal(0,.12*scale)
+    elif kind=='local':
+        # Integer delay moves at 96 kHz, plus small physical coefficient moves.
+        ln=int(p[0]);j=int(rng.integers(ln))
+        if rng.random()<.65:p[HEADER+j]+=int(rng.choice([-16,-4,-1,1,4,16]))/96000
+        else:
+            k=int(rng.choice([2,3,4,5,6,7]));p[k]*=np.exp(rng.normal(0,.035*scale))
+    else:
+        ln=int(p[0]);j=int(rng.integers(ln));p[HEADER+j]*=np.exp(rng.normal(0,.14*scale))
+        p[2:8]*=np.exp(rng.normal(0,.13*scale,6))
+        c[6]+=rng.normal(0,.06*scale);c[26]+=rng.normal(0,.06*scale)
+        c[14]+=rng.normal(0,.12*scale);c[15]+=rng.normal(0,.1*scale);c[16]+=rng.normal(0,.05*scale)
+        for k in range(2,6):
+            ix=HEADER+k*LINES+int(rng.integers(ln));p[ix]*=np.exp(rng.normal(0,.16*scale))
+    c[3]=np.clip(c[3],.00025,.06);c[4]=np.clip(c[4],0,1);c[5]=np.clip(c[5],.03,.92)
+    c[6]=np.clip(c[6],-.95,.95);c[12]=np.clip(c[12],-.3,.85);c[13]=np.clip(c[13],.2,2)
+    c[14]=np.clip(c[14],.2,2.5);c[15]=np.clip(c[15],-1,1);c[16]=np.clip(c[16],0,1)
+    c[26]=np.clip(c[26],-.45,.65);c[27]=np.clip(c[27],-.9,.9);c[29]=np.clip(c[29],.03,.9)
+    for i in range(int(c[0])):
+        p=net(c,i);ln=int(p[0]);p[2:8]=np.clip(p[2:8],[.0001,.08,.15,.12,25,100],[3,12,3,2,1000,20000])
+        p[11]=np.clip(p[11],0,250);p[HEADER:HEADER+ln]=np.clip(p[HEADER:HEADER+ln],.001,.15)
+        p[HEADER+LINES:HEADER+LINES+ln]=np.clip(p[HEADER+LINES:HEADER+LINES+ln],.8,1)
+        for k in range(2,6):p[HEADER+k*LINES:HEADER+k*LINES+ln]=np.clip(p[HEADER+k*LINES:HEADER+k*LINES+ln],.1,3)
+    return canonical(c)
+
+def condition_score(m,stage):
+    # Lower is better. Absolute level, envelope and spectral energy constrain
+    # the trivial near-silent least-squares solution. Ratios of tiny bins are
+    # bounded so silent noise-floor regions cannot dominate the objective.
+    phase=np.clip(m[:,0],0,8);peak=np.clip(m[:,1],0,8)
+    level=np.abs(np.clip(db(m[:,2]),-36,36))/12
+    env=np.mean(np.abs(np.clip(db(m[:,4:19:2]),-36,36)),axis=1)/18
+    band=np.mean(np.abs(np.clip(db(m[:,38:45]),-36,36)),axis=1)/18
+    stereo=np.mean(np.abs(np.clip(db(m[:,23:27]),-36,36)),axis=1)/18
+    phase_w=(.48,.67,.84)[stage]
+    structure=.35*level+.28*env+.22*band+.15*stereo
+    return phase_w*(.73*phase+.27*peak)+(1-phase_w)*structure+.26*level
+
+def assess(engine,candidates,cases,stage,fit=True):
+    c=np.ascontiguousarray(candidates,np.float32).copy();n=len(c)
+    if fit:
+        # Ridge variable projection. Four output path weights are shared by all
+        # training conditions. A positive regularizer towards level-matched
+        # output prevents the optimizer from winning simply by muting the tank.
+        c[:,22:26]=1
+        dots=np.zeros((n,4));powers=np.zeros_like(dots);target=np.zeros(4)
+        valid=np.ones(n,bool)
+        # Full condition sharing at each stage; never include the holdout.
+        for case in cases:
+            m,v=engine.evaluate(c,case);valid&=v
+            e=np.sum(case['target'].astype(np.float64)**2,axis=1)
+            weight=1/max(float(e.sum()),1e-20)
+            dots+=np.where(v[:,None],m[:,49:53],0)*weight
+            powers+=np.where(v[:,None],m[:,53:57],0)*weight
+            target+=e*weight
+        reg=(3.,2.,1.5)[stage]
+        sign=np.where(dots<0,-1.,1.)
+        prior=sign*np.sqrt(np.maximum(powers*target[None,:],0.))
+        gain=(dots+reg*prior)/(powers*(1+reg)+1e-7*target[None,:]+1.e-30)
+        c[:,22:26]=np.clip(gain,-8,8).astype(np.float32)
+    else:valid=np.ones(n,bool)
+    metrics=[];scores=[]
+    for case in cases:
+        m,v=engine.evaluate(c,case);valid&=v
+        metrics.append(m);scores.append(condition_score(m,stage))
+    vals=np.stack(scores);score=.8*np.mean(vals,axis=0)+.2*np.max(vals,axis=0)
+    # Require meaningful output energy, even at the native phase-driven stage.
+    levels=np.stack([m[:,2] for m in metrics])
+    valid&=(np.min(levels,axis=0)>.08)&(np.max(levels,axis=0)<8.)
+    # Prevent a quiet almost-null response from being a native finalist.
+    base_ix=[i for i,x in enumerate(cases) if x['name'] in ('late_a','late_b')]
+    if base_ix:valid&=(np.min(levels[base_ix],axis=0)>.25)&(np.max(levels[base_ix],axis=0)<4.)
+    score=np.where(valid&np.isfinite(score),score,INVALID)
+    return c,score,np.stack(metrics),valid

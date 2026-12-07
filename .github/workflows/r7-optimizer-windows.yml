@@ -1,0 +1,47 @@
+name: R7 Optimizer Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [r7-reconfigurable-fdn-search]
+    paths:
+      - 'Research/R7Optimizer/**'
+      - '.github/workflows/r7-optimizer-windows.yml'
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: Research/R7Optimizer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: 'x64'
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Native build
+        run: |
+          cmake -S . -B build-win -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build-win --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item build-win/Release/r7optimizer.dll .
+      - name: DSP self-test
+        run: python selftest.py
+      - name: Transaction and resume test
+        run: python integration_test.py
+      - name: Package GUI
+        run: python -m PyInstaller --noconfirm --clean --onedir --name R7DSPOptimizer --add-binary "r7optimizer.dll;." --collect-submodules scipy.special app.py
+      - name: Test packaged executable
+        run: |
+          & .\dist\R7DSPOptimizer\R7DSPOptimizer.exe --self-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item README_RU.md dist/R7DSPOptimizer/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: R7DSPOptimizer-Windows-x64
+          path: Research/R7Optimizer/dist/R7DSPOptimizer/
+          if-no-files-found: error

@@ -1,0 +1,10 @@
+__pycache__/
+*.so
+*.dll
+*.exe
+*.spec
+.venv/
+dist/
+build*/
+*.sqlite3*
+*.request
