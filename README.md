@@ -35,9 +35,10 @@ topology recovery or phase-identical emulation.
   retained. JUCE editor, APVTS state and register storage retained. The sound of
   a legacy v0.1.1 session will change on loading v0.3.0.
 
-The 4+4+2 structure is a published simplified description; the use of 8-line
-networks, the exact matrices, secondary paths, filter coefficients and coupling
-are our testable implementation hypotheses, not disclosed Bricasti internals.
+The 4+4+2 interpretation comes from an informal online description, not a
+manufacturer-disclosed topology. The 8-line networks, exact matrices,
+secondary paths, filter coefficients and coupling are our testable
+implementation hypotheses, not disclosed Bricasti internals.
 The detailed measurement report is retained privately.
 
 ## Preset navigation
@@ -133,6 +134,30 @@ build-algorithmic/R7Render in.f32 out.f32 96000 1 rt=2 size=12 emix=0
 The algorithm's statistical evaluation is not a hardware null test.
 Earlier v0.1.1 bank-based reports remain in the archived main revision as a
 separate laboratory baseline.
+
+## Comparing recordings
+
+`Tools/measure_null.py` measures a null with no implicit gain matching,
+polarity reversal, resampling, or delay adjustment. Use the same input level,
+routing and parameter settings for the reference and candidate. Set a known
+delay explicitly; a positive value means the candidate is late. Select `add`
+when one file is already polarity inverted. Specify windows in seconds on the
+reference timeline; windows outside the aligned overlap are rejected.
+
+```bash
+python -m pip install -r Tools/requirements.txt
+python Tools/measure_null.py reference.wav candidate.wav \
+  --operation add --candidate-delay-samples 0 \
+  --window click:1.2:3.7 --window music:26:33 \
+  --band 20:250 --band 250:16000 --output results.json
+python -m unittest -v Tests/test_measure_null.py
+```
+
+The JSON distinguishes the largest residual sample peak in dBFS, per-channel
+peaks, residual RMS in dBFS, and residual RMS relative to the reference RMS.
+Sample peak is not oversampled true peak. Band-filtered values diagnose the
+residual and are not the peak of the original full-band signal. Reports may
+contain private audio measurements; review them before sharing.
 
 ## v0.3.0 listening and measurement notes
 
