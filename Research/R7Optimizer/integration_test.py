@@ -73,8 +73,8 @@ def test():
     a=spectral_signature(noise,96000);b=spectral_signature(tones,96000)
     assert b[3]>a[3],(a,b)
     with TemporaryDirectory() as tmp:
-        p=Path(tmp);old=p/'search.sqlite3'
-        with sqlite3.connect(old) as conn:
+        p=Path(tmp).resolve();old=p/'search.sqlite3'
+        with contextlib.closing(sqlite3.connect(old)) as conn, conn:
             conn.execute('CREATE TABLE meta(k TEXT,v TEXT)')
             conn.execute('INSERT INTO meta VALUES(?,?)',('identity',json.dumps(dict(version='1.0.0',dataset=d.fingerprint))))
             conn.execute('CREATE TABLE elite(stage INT,family INT,score REAL,c BLOB)')
