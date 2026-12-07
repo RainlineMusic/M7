@@ -1,0 +1,4309 @@
+{
+  "sample_rate_hz": 96000,
+  "method": "four-path transfer estimate followed by output-pair normalized autocorrelation",
+  "measurement_roles": "Only capture aliases and control values are emitted; source WAV and archive names are omitted.",
+  "control_conditions": {
+    "rt_sweep": "Size 12, Diffusion 5, Density 5",
+    "size_sweep": "RT 3, Diffusion 1, Density 1; Size 1, 6, 12, 18, 24",
+    "diffusion_density_sweep": "RT 2; Size 1, 12, 24; tested Diffusion/Density pairs 1/9, 9/1, 9/9"
+  },
+  "rt_sweep": {
+    "rt_0p2": {
+      "analysis_window_s": [
+        0.1,
+        0.5
+      ],
+      "outputs": {
+        "output_L": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 3237,
+              "delay_ms": 33.71875,
+              "correlation": 0.463031
+            },
+            {
+              "samples": 4855,
+              "delay_ms": 50.572917,
+              "correlation": 0.308637
+            },
+            {
+              "samples": 1618,
+              "delay_ms": 16.854167,
+              "correlation": 0.305707
+            },
+            {
+              "samples": 6474,
+              "delay_ms": 67.4375,
+              "correlation": 0.301752
+            },
+            {
+              "samples": 8092,
+              "delay_ms": 84.291667,
+              "correlation": 0.228927
+            },
+            {
+              "samples": 9711,
+              "delay_ms": 101.15625,
+              "correlation": 0.19946
+            },
+            {
+              "samples": 567,
+              "delay_ms": 5.90625,
+              "correlation": 0.183418
+            },
+            {
+              "samples": 1507,
+              "delay_ms": 15.697917,
+              "correlation": -0.164223
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 1618.4557,
+            "period_ms": 16.858913,
+            "intercept_samples": 0.0216,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 1618.478,
+                "correlation": 0.305707
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 3236.955,
+                "correlation": 0.463031
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 4855.362,
+                "correlation": 0.308637
+              },
+              {
+                "multiple": 4,
+                "peak_samples": 6473.834,
+                "correlation": 0.301752
+              },
+              {
+                "multiple": 5,
+                "peak_samples": 8092.309,
+                "correlation": 0.228927
+              },
+              {
+                "multiple": 6,
+                "peak_samples": 9710.761,
+                "correlation": 0.19946
+              }
+            ]
+          }
+        },
+        "output_R": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 293,
+              "delay_ms": 3.052083,
+              "correlation": 0.346453
+            },
+            {
+              "samples": 346,
+              "delay_ms": 3.604167,
+              "correlation": 0.317859
+            },
+            {
+              "samples": 463,
+              "delay_ms": 4.822917,
+              "correlation": 0.286349
+            },
+            {
+              "samples": 1734,
+              "delay_ms": 18.0625,
+              "correlation": 0.281151
+            },
+            {
+              "samples": 414,
+              "delay_ms": 4.3125,
+              "correlation": 0.276325
+            },
+            {
+              "samples": 3468,
+              "delay_ms": 36.125,
+              "correlation": 0.271366
+            },
+            {
+              "samples": 607,
+              "delay_ms": 6.322917,
+              "correlation": 0.249939
+            },
+            {
+              "samples": 515,
+              "delay_ms": 5.364583,
+              "correlation": 0.216934
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 1733.9977,
+            "period_ms": 18.062476,
+            "intercept_samples": 0.0521,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 1734.047,
+                "correlation": 0.281151
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 3468.024,
+                "correlation": 0.271366
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 5202.061,
+                "correlation": 0.178266
+              },
+              {
+                "multiple": 4,
+                "peak_samples": 6936.048,
+                "correlation": 0.191234
+              },
+              {
+                "multiple": 5,
+                "peak_samples": 8670.089,
+                "correlation": 0.067176
+              },
+              {
+                "multiple": 6,
+                "peak_samples": 10403.995,
+                "correlation": 0.013752
+              }
+            ]
+          }
+        }
+      },
+      "pathwise": [
+        {
+          "path": "input_L_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 1618.497,
+            "period_ms": 16.859343,
+            "intercept_samples": -0.0471,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 1618.492,
+                "correlation": 0.260491
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 3236.984,
+                "correlation": 0.522242
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 4855.359,
+                "correlation": 0.321715
+              },
+              {
+                "multiple": 4,
+                "peak_samples": 6473.863,
+                "correlation": 0.333783
+              },
+              {
+                "multiple": 5,
+                "peak_samples": 8092.491,
+                "correlation": 0.257833
+              },
+              {
+                "multiple": 6,
+                "peak_samples": 9710.965,
+                "correlation": 0.244409
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_L_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 1733.9721,
+            "period_ms": 18.062209,
+            "intercept_samples": 0.0822,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 1734.044,
+                "correlation": 0.384217
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 3468.014,
+                "correlation": 0.176833
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 5202.047,
+                "correlation": 0.398465
+              },
+              {
+                "multiple": 4,
+                "peak_samples": 6935.962,
+                "correlation": 0.312128
+              },
+              {
+                "multiple": 5,
+                "peak_samples": 8669.915,
+                "correlation": 0.294351
+              },
+              {
+                "multiple": 6,
+                "peak_samples": 10403.925,
+                "correlation": 0.222281
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 1618.3897,
+            "period_ms": 16.858226,
+            "intercept_samples": 0.1355,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 1618.454,
+                "correlation": 0.376264
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 3236.913,
+                "correlation": 0.37369
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 4855.367,
+                "correlation": 0.28752
+              },
+              {
+                "multiple": 4,
+                "peak_samples": 6473.79,
+                "correlation": 0.252688
+              },
+              {
+                "multiple": 5,
+                "peak_samples": 8092.069,
+                "correlation": 0.188472
+              },
+              {
+                "multiple": 6,
+                "peak_samples": 9710.404,
+                "correlation": 0.138679
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 1734.0218,
+            "period_ms": 18.062727,
+            "intercept_samples": 0.0214,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 1734.05,
+                "correlation": 0.224597
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 3468.032,
+                "correlation": 0.318904
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 5202.073,
+                "correlation": 0.076482
+              },
+              {
+                "multiple": 4,
+                "peak_samples": 6936.117,
+                "correlation": 0.147909
+              },
+              {
+                "multiple": 5,
+                "peak_samples": 8670.249,
+                "correlation": 0.016129
+              },
+              {
+                "multiple": 6,
+                "peak_samples": 10404.063,
+                "correlation": -0.013999
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "rt_0p5": {
+      "analysis_window_s": [
+        0.1,
+        0.5
+      ],
+      "outputs": {
+        "output_L": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 1967,
+              "delay_ms": 20.489583,
+              "correlation": 0.227777
+            },
+            {
+              "samples": 3933,
+              "delay_ms": 40.96875,
+              "correlation": 0.127149
+            },
+            {
+              "samples": 880,
+              "delay_ms": 9.166667,
+              "correlation": 0.093042
+            },
+            {
+              "samples": 8015,
+              "delay_ms": 83.489583,
+              "correlation": 0.088903
+            },
+            {
+              "samples": 7625,
+              "delay_ms": 79.427083,
+              "correlation": 0.078848
+            },
+            {
+              "samples": 696,
+              "delay_ms": 7.25,
+              "correlation": 0.0732
+            },
+            {
+              "samples": 5900,
+              "delay_ms": 61.458333,
+              "correlation": 0.071674
+            },
+            {
+              "samples": 10925,
+              "delay_ms": 113.802083,
+              "correlation": 0.069847
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 1968.2691,
+            "period_ms": 20.502803,
+            "intercept_samples": -3.4395,
+            "harmonic_fit_r2": 0.999999,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 1966.549,
+                "correlation": 0.227777
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 3933.189,
+                "correlation": 0.127149
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 5899.644,
+                "correlation": 0.071674
+              },
+              {
+                "multiple": 4,
+                "peak_samples": 7865.935,
+                "correlation": 0.030412
+              },
+              {
+                "multiple": 5,
+                "peak_samples": 9841.521,
+                "correlation": 0.002436
+              }
+            ]
+          }
+        },
+        "output_R": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 2082,
+              "delay_ms": 21.6875,
+              "correlation": 0.332726
+            },
+            {
+              "samples": 4164,
+              "delay_ms": 43.375,
+              "correlation": 0.224966
+            },
+            {
+              "samples": 729,
+              "delay_ms": 7.59375,
+              "correlation": 0.14474
+            },
+            {
+              "samples": 6246,
+              "delay_ms": 65.0625,
+              "correlation": 0.115262
+            },
+            {
+              "samples": 456,
+              "delay_ms": 4.75,
+              "correlation": 0.075963
+            },
+            {
+              "samples": 1458,
+              "delay_ms": 15.1875,
+              "correlation": 0.075599
+            },
+            {
+              "samples": 556,
+              "delay_ms": 5.791667,
+              "correlation": 0.075051
+            },
+            {
+              "samples": 7298,
+              "delay_ms": 76.020833,
+              "correlation": 0.073226
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 2082.1398,
+            "period_ms": 21.688956,
+            "intercept_samples": -0.1543,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 2082.079,
+                "correlation": 0.332726
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 4164.07,
+                "correlation": 0.224966
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 6246.118,
+                "correlation": 0.115262
+              },
+              {
+                "multiple": 4,
+                "peak_samples": 8328.491,
+                "correlation": 0.050168
+              },
+              {
+                "multiple": 5,
+                "peak_samples": 10410.567,
+                "correlation": 0.050687
+              }
+            ]
+          }
+        }
+      },
+      "pathwise": [
+        {
+          "path": "input_L_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 1967.8202,
+            "period_ms": 20.498127,
+            "intercept_samples": -2.5366,
+            "harmonic_fit_r2": 0.999999,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 1966.518,
+                "correlation": 0.179788
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 3933.256,
+                "correlation": 0.097621
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 5899.775,
+                "correlation": 0.053196
+              },
+              {
+                "multiple": 4,
+                "peak_samples": 7865.65,
+                "correlation": 0.028864
+              },
+              {
+                "multiple": 5,
+                "peak_samples": 9839.421,
+                "correlation": 0.016781
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_L_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 2082.208,
+            "period_ms": 21.689666,
+            "intercept_samples": -0.3247,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 2082.118,
+                "correlation": 0.349213
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 4164.098,
+                "correlation": 0.236564
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 6245.99,
+                "correlation": 0.109103
+              },
+              {
+                "multiple": 4,
+                "peak_samples": 8328.165,
+                "correlation": 0.063201
+              },
+              {
+                "multiple": 5,
+                "peak_samples": 10411.125,
+                "correlation": 0.058646
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 1966.5282,
+            "period_ms": 20.484669,
+            "intercept_samples": 0.0392,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 1966.566,
+                "correlation": 0.26984
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 3933.146,
+                "correlation": 0.156082
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 5899.567,
+                "correlation": 0.089363
+              },
+              {
+                "multiple": 4,
+                "peak_samples": 7866.117,
+                "correlation": 0.031716
+              },
+              {
+                "multiple": 5,
+                "peak_samples": 9832.722,
+                "correlation": -0.007714
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 2082.0474,
+            "period_ms": 21.687993,
+            "intercept_samples": 0.07,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 2082.033,
+                "correlation": 0.317101
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 4164.032,
+                "correlation": 0.214224
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 6246.271,
+                "correlation": 0.121134
+              },
+              {
+                "multiple": 4,
+                "peak_samples": 8328.879,
+                "correlation": 0.044026
+              },
+              {
+                "multiple": 5,
+                "peak_samples": 10409.846,
+                "correlation": 0.051911
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "rt_2_training_mean": {
+      "analysis_window_s": [
+        0.1,
+        1.6
+      ],
+      "outputs": {
+        "output_L": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 3707,
+              "delay_ms": 38.614583,
+              "correlation": 0.084564
+            },
+            {
+              "samples": 8578,
+              "delay_ms": 89.354167,
+              "correlation": 0.042213
+            },
+            {
+              "samples": 10904,
+              "delay_ms": 113.583333,
+              "correlation": 0.039388
+            },
+            {
+              "samples": 879,
+              "delay_ms": 9.15625,
+              "correlation": 0.038195
+            },
+            {
+              "samples": 9788,
+              "delay_ms": 101.958333,
+              "correlation": 0.035938
+            },
+            {
+              "samples": 11222,
+              "delay_ms": 116.895833,
+              "correlation": 0.033657
+            },
+            {
+              "samples": 10139,
+              "delay_ms": 105.614583,
+              "correlation": 0.030639
+            },
+            {
+              "samples": 7413,
+              "delay_ms": 77.21875,
+              "correlation": 0.029997
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.4695,
+            "period_ms": 38.609058,
+            "intercept_samples": 0.2719,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.697,
+                "correlation": 0.084564
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.301,
+                "correlation": 0.029997
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11119.636,
+                "correlation": 0.022056
+              }
+            ]
+          }
+        },
+        "output_R": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.095574
+            },
+            {
+              "samples": 7644,
+              "delay_ms": 79.625,
+              "correlation": 0.047221
+            },
+            {
+              "samples": 8709,
+              "delay_ms": 90.71875,
+              "correlation": 0.039617
+            },
+            {
+              "samples": 1338,
+              "delay_ms": 13.9375,
+              "correlation": 0.039341
+            },
+            {
+              "samples": 8273,
+              "delay_ms": 86.177083,
+              "correlation": 0.037725
+            },
+            {
+              "samples": 3107,
+              "delay_ms": 32.364583,
+              "correlation": 0.035279
+            },
+            {
+              "samples": 6789,
+              "delay_ms": 70.71875,
+              "correlation": 0.035029
+            },
+            {
+              "samples": 8763,
+              "delay_ms": 91.28125,
+              "correlation": 0.034442
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 3822.0706,
+            "period_ms": 39.813236,
+            "intercept_samples": 0.1044,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.204,
+                "correlation": 0.095574
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7644.187,
+                "correlation": 0.047221
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11466.346,
+                "correlation": 0.019481
+              }
+            ]
+          }
+        }
+      },
+      "pathwise": [
+        {
+          "path": "input_L_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.4163,
+            "period_ms": 38.608503,
+            "intercept_samples": 0.2527,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.573,
+                "correlation": 0.125613
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.276,
+                "correlation": 0.047972
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11119.406,
+                "correlation": 0.029979
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_L_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 3822.1978,
+            "period_ms": 39.81456,
+            "intercept_samples": -0.0681,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.197,
+                "correlation": 0.073381
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7644.192,
+                "correlation": 0.035331
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11466.593,
+                "correlation": 0.019477
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.4812,
+            "period_ms": 38.609179,
+            "intercept_samples": 2.2369,
+            "harmonic_fit_r2": 0.999999,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3707.042,
+                "correlation": 0.042933
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7418.552,
+                "correlation": 0.011892
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11120.004,
+                "correlation": 0.014769
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 3821.98,
+            "period_ms": 39.812291,
+            "intercept_samples": 0.2272,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.209,
+                "correlation": 0.115425
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7644.184,
+                "correlation": 0.057761
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11466.169,
+                "correlation": 0.020212
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "rt_8": {
+      "analysis_window_s": [
+        0.5,
+        8.0
+      ],
+      "outputs": {
+        "output_L": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 4854,
+              "delay_ms": 50.5625,
+              "correlation": 0.035968
+            },
+            {
+              "samples": 1217,
+              "delay_ms": 12.677083,
+              "correlation": 0.022698
+            },
+            {
+              "samples": 9708,
+              "delay_ms": 101.125,
+              "correlation": 0.022455
+            },
+            {
+              "samples": 714,
+              "delay_ms": 7.4375,
+              "correlation": -0.021839
+            },
+            {
+              "samples": 1302,
+              "delay_ms": 13.5625,
+              "correlation": 0.020169
+            },
+            {
+              "samples": 1051,
+              "delay_ms": 10.947917,
+              "correlation": 0.019823
+            },
+            {
+              "samples": 444,
+              "delay_ms": 4.625,
+              "correlation": -0.019295
+            },
+            {
+              "samples": 2813,
+              "delay_ms": 29.302083,
+              "correlation": -0.018895
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 4853.6927,
+            "period_ms": 50.559299,
+            "intercept_samples": 0.5545,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4854.247,
+                "correlation": 0.035968
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9707.94,
+                "correlation": 0.022455
+              }
+            ]
+          }
+        },
+        "output_R": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 4968,
+              "delay_ms": 51.75,
+              "correlation": 0.048722
+            },
+            {
+              "samples": 9936,
+              "delay_ms": 103.5,
+              "correlation": 0.026474
+            },
+            {
+              "samples": 793,
+              "delay_ms": 8.260417,
+              "correlation": 0.024828
+            },
+            {
+              "samples": 1064,
+              "delay_ms": 11.083333,
+              "correlation": -0.024275
+            },
+            {
+              "samples": 327,
+              "delay_ms": 3.40625,
+              "correlation": 0.023512
+            },
+            {
+              "samples": 955,
+              "delay_ms": 9.947917,
+              "correlation": -0.022102
+            },
+            {
+              "samples": 482,
+              "delay_ms": 5.020833,
+              "correlation": 0.021523
+            },
+            {
+              "samples": 1530,
+              "delay_ms": 15.9375,
+              "correlation": -0.020378
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 4968.069,
+            "period_ms": 51.750718,
+            "intercept_samples": 0.0139,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4968.083,
+                "correlation": 0.048722
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9936.152,
+                "correlation": 0.026474
+              }
+            ]
+          }
+        }
+      },
+      "pathwise": [
+        {
+          "path": "input_L_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 4853.5252,
+            "period_ms": 50.557554,
+            "intercept_samples": 0.8191,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4854.344,
+                "correlation": 0.040875
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9707.869,
+                "correlation": 0.022904
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_L_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 4968.1593,
+            "period_ms": 51.751659,
+            "intercept_samples": 0.0004,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4968.16,
+                "correlation": 0.045347
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9936.319,
+                "correlation": 0.024418
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 4853.8585,
+            "period_ms": 50.561026,
+            "intercept_samples": 0.3142,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4854.173,
+                "correlation": 0.031324
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9708.031,
+                "correlation": 0.022028
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 4968.0038,
+            "period_ms": 51.75004,
+            "intercept_samples": 0.0138,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4968.018,
+                "correlation": 0.051925
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9936.021,
+                "correlation": 0.028413
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "rt_30": {
+      "analysis_window_s": [
+        0.1,
+        0.5
+      ],
+      "outputs": {
+        "output_L": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 8578,
+              "delay_ms": 89.354167,
+              "correlation": 0.040279
+            },
+            {
+              "samples": 879,
+              "delay_ms": 9.15625,
+              "correlation": 0.039399
+            },
+            {
+              "samples": 350,
+              "delay_ms": 3.645833,
+              "correlation": 0.038508
+            },
+            {
+              "samples": 4854,
+              "delay_ms": 50.5625,
+              "correlation": -0.036461
+            },
+            {
+              "samples": 6828,
+              "delay_ms": 71.125,
+              "correlation": 0.036449
+            },
+            {
+              "samples": 9788,
+              "delay_ms": 101.958333,
+              "correlation": 0.034903
+            },
+            {
+              "samples": 10139,
+              "delay_ms": 105.614583,
+              "correlation": 0.034583
+            },
+            {
+              "samples": 982,
+              "delay_ms": 10.229167,
+              "correlation": 0.033584
+            }
+          ]
+        },
+        "output_R": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 358,
+              "delay_ms": 3.729167,
+              "correlation": 0.066546
+            },
+            {
+              "samples": 437,
+              "delay_ms": 4.552083,
+              "correlation": 0.056644
+            },
+            {
+              "samples": 7545,
+              "delay_ms": 78.59375,
+              "correlation": 0.044882
+            },
+            {
+              "samples": 10295,
+              "delay_ms": 107.239583,
+              "correlation": 0.04315
+            },
+            {
+              "samples": 3106,
+              "delay_ms": 32.354167,
+              "correlation": 0.043144
+            },
+            {
+              "samples": 305,
+              "delay_ms": 3.177083,
+              "correlation": 0.043041
+            },
+            {
+              "samples": 4968,
+              "delay_ms": 51.75,
+              "correlation": -0.042366
+            },
+            {
+              "samples": 7310,
+              "delay_ms": 76.145833,
+              "correlation": 0.041738
+            }
+          ]
+        }
+      }
+    }
+  },
+  "size_sweep": {
+    "size_1": {
+      "analysis_window_s": [
+        0.1,
+        1.6
+      ],
+      "outputs": {
+        "output_L": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 4854,
+              "delay_ms": 50.5625,
+              "correlation": 0.086578
+            },
+            {
+              "samples": 9273,
+              "delay_ms": 96.59375,
+              "correlation": 0.044198
+            },
+            {
+              "samples": 8748,
+              "delay_ms": 91.125,
+              "correlation": 0.036562
+            },
+            {
+              "samples": 9708,
+              "delay_ms": 101.125,
+              "correlation": 0.034922
+            },
+            {
+              "samples": 3037,
+              "delay_ms": 31.635417,
+              "correlation": 0.033632
+            },
+            {
+              "samples": 10499,
+              "delay_ms": 109.364583,
+              "correlation": 0.031846
+            },
+            {
+              "samples": 11024,
+              "delay_ms": 114.833333,
+              "correlation": 0.030404
+            },
+            {
+              "samples": 525,
+              "delay_ms": 5.46875,
+              "correlation": 0.029674
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 4854.2209,
+            "period_ms": 50.564801,
+            "intercept_samples": -0.1457,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4854.075,
+                "correlation": 0.086578
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9708.296,
+                "correlation": 0.034922
+              }
+            ]
+          }
+        },
+        "output_R": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 4968,
+              "delay_ms": 51.75,
+              "correlation": 0.081345
+            },
+            {
+              "samples": 6096,
+              "delay_ms": 63.5,
+              "correlation": 0.045572
+            },
+            {
+              "samples": 641,
+              "delay_ms": 6.677083,
+              "correlation": 0.044551
+            },
+            {
+              "samples": 9936,
+              "delay_ms": 103.5,
+              "correlation": 0.042497
+            },
+            {
+              "samples": 5618,
+              "delay_ms": 58.520833,
+              "correlation": 0.039528
+            },
+            {
+              "samples": 3581,
+              "delay_ms": 37.302083,
+              "correlation": 0.039518
+            },
+            {
+              "samples": 11102,
+              "delay_ms": 115.645833,
+              "correlation": 0.033291
+            },
+            {
+              "samples": 1740,
+              "delay_ms": 18.125,
+              "correlation": 0.032389
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 4968.0909,
+            "period_ms": 51.750947,
+            "intercept_samples": -0.0039,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4968.087,
+                "correlation": 0.081345
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9936.178,
+                "correlation": 0.042497
+              }
+            ]
+          }
+        }
+      },
+      "pathwise": [
+        {
+          "path": "input_L_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 4854.112,
+            "period_ms": 50.563667,
+            "intercept_samples": -0.0262,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4854.086,
+                "correlation": 0.143073
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9708.198,
+                "correlation": 0.060491
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_L_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 4967.7602,
+            "period_ms": 51.747502,
+            "intercept_samples": 0.2432,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4968.003,
+                "correlation": 0.031018
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9935.764,
+                "correlation": 0.011314
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 4855.1516,
+            "period_ms": 50.574496,
+            "intercept_samples": -1.1319,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4854.02,
+                "correlation": 0.027748
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9709.171,
+                "correlation": 0.01081
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 4968.1781,
+            "period_ms": 51.751855,
+            "intercept_samples": -0.0723,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4968.106,
+                "correlation": 0.124068
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9936.284,
+                "correlation": 0.069248
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "size_6": {
+      "analysis_window_s": [
+        0.1,
+        1.6
+      ],
+      "outputs": {
+        "output_L": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 4854,
+              "delay_ms": 50.5625,
+              "correlation": 0.067384
+            },
+            {
+              "samples": 3037,
+              "delay_ms": 31.635417,
+              "correlation": 0.038806
+            },
+            {
+              "samples": 9273,
+              "delay_ms": 96.59375,
+              "correlation": 0.038299
+            },
+            {
+              "samples": 9708,
+              "delay_ms": 101.125,
+              "correlation": 0.033164
+            },
+            {
+              "samples": 7776,
+              "delay_ms": 81.0,
+              "correlation": 0.031365
+            },
+            {
+              "samples": 2247,
+              "delay_ms": 23.40625,
+              "correlation": 0.030237
+            },
+            {
+              "samples": 8390,
+              "delay_ms": 87.395833,
+              "correlation": 0.029822
+            },
+            {
+              "samples": 8748,
+              "delay_ms": 91.125,
+              "correlation": 0.027473
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 4854.1014,
+            "period_ms": 50.563556,
+            "intercept_samples": -0.0589,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4854.042,
+                "correlation": 0.067384
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9708.144,
+                "correlation": 0.033164
+              }
+            ]
+          }
+        },
+        "output_R": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 4968,
+              "delay_ms": 51.75,
+              "correlation": 0.067773
+            },
+            {
+              "samples": 3581,
+              "delay_ms": 37.302083,
+              "correlation": 0.044974
+            },
+            {
+              "samples": 641,
+              "delay_ms": 6.677083,
+              "correlation": 0.043689
+            },
+            {
+              "samples": 1015,
+              "delay_ms": 10.572917,
+              "correlation": 0.041537
+            },
+            {
+              "samples": 5618,
+              "delay_ms": 58.520833,
+              "correlation": 0.035133
+            },
+            {
+              "samples": 9936,
+              "delay_ms": 103.5,
+              "correlation": 0.033322
+            },
+            {
+              "samples": 2701,
+              "delay_ms": 28.135417,
+              "correlation": 0.032902
+            },
+            {
+              "samples": 472,
+              "delay_ms": 4.916667,
+              "correlation": 0.032616
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 4968.0848,
+            "period_ms": 51.750883,
+            "intercept_samples": 0.0297,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4968.115,
+                "correlation": 0.067773
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9936.199,
+                "correlation": 0.033322
+              }
+            ]
+          }
+        }
+      },
+      "pathwise": [
+        {
+          "path": "input_L_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 4854.142,
+            "period_ms": 50.563979,
+            "intercept_samples": -0.1343,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4854.008,
+                "correlation": 0.128995
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9708.15,
+                "correlation": 0.059626
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_L_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 4969.1809,
+            "period_ms": 51.762301,
+            "intercept_samples": -0.9115,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4968.269,
+                "correlation": 0.029508
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9937.45,
+                "correlation": 0.007289
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 4853.6348,
+            "period_ms": 50.558696,
+            "intercept_samples": 0.8244,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4854.459,
+                "correlation": 0.000854
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9708.094,
+                "correlation": 0.006211
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 4967.9734,
+            "period_ms": 51.749722,
+            "intercept_samples": 0.0967,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4968.07,
+                "correlation": 0.100021
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9936.043,
+                "correlation": 0.058328
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "size_12": {
+      "analysis_window_s": [
+        0.1,
+        1.6
+      ],
+      "outputs": {
+        "output_L": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 4854,
+              "delay_ms": 50.5625,
+              "correlation": 0.052163
+            },
+            {
+              "samples": 3037,
+              "delay_ms": 31.635417,
+              "correlation": 0.03622
+            },
+            {
+              "samples": 2155,
+              "delay_ms": 22.447917,
+              "correlation": 0.031854
+            },
+            {
+              "samples": 8748,
+              "delay_ms": 91.125,
+              "correlation": 0.03181
+            },
+            {
+              "samples": 1700,
+              "delay_ms": 17.708333,
+              "correlation": 0.030204
+            },
+            {
+              "samples": 9273,
+              "delay_ms": 96.59375,
+              "correlation": 0.029471
+            },
+            {
+              "samples": 3890,
+              "delay_ms": 40.520833,
+              "correlation": 0.029329
+            },
+            {
+              "samples": 5661,
+              "delay_ms": 58.96875,
+              "correlation": 0.029175
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 4853.7785,
+            "period_ms": 50.560193,
+            "intercept_samples": 0.1254,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4853.904,
+                "correlation": 0.052163
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9707.682,
+                "correlation": 0.022384
+              }
+            ]
+          }
+        },
+        "output_R": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 4968,
+              "delay_ms": 51.75,
+              "correlation": 0.052372
+            },
+            {
+              "samples": 3581,
+              "delay_ms": 37.302083,
+              "correlation": 0.039977
+            },
+            {
+              "samples": 641,
+              "delay_ms": 6.677083,
+              "correlation": 0.038645
+            },
+            {
+              "samples": 2500,
+              "delay_ms": 26.041667,
+              "correlation": 0.037402
+            },
+            {
+              "samples": 5456,
+              "delay_ms": 56.833333,
+              "correlation": 0.034426
+            },
+            {
+              "samples": 11102,
+              "delay_ms": 115.645833,
+              "correlation": 0.034091
+            },
+            {
+              "samples": 5618,
+              "delay_ms": 58.520833,
+              "correlation": 0.031832
+            },
+            {
+              "samples": 6096,
+              "delay_ms": 63.5,
+              "correlation": 0.031736
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 4967.9054,
+            "period_ms": 51.749015,
+            "intercept_samples": 0.1697,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4968.075,
+                "correlation": 0.052372
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9935.981,
+                "correlation": 0.019672
+              }
+            ]
+          }
+        }
+      },
+      "pathwise": [
+        {
+          "path": "input_L_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 4853.8291,
+            "period_ms": 50.56072,
+            "intercept_samples": 0.0593,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4853.888,
+                "correlation": 0.088949
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9707.717,
+                "correlation": 0.034266
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_L_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 4968.6942,
+            "period_ms": 51.757231,
+            "intercept_samples": -0.8586,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4967.836,
+                "correlation": 0.016463
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9936.53,
+                "correlation": 0.004201
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 4853.4532,
+            "period_ms": 50.556804,
+            "intercept_samples": 0.6702,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4854.123,
+                "correlation": 0.00981
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9707.577,
+                "correlation": 0.009783
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 4967.8136,
+            "period_ms": 51.748058,
+            "intercept_samples": 0.311,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4968.125,
+                "correlation": 0.081087
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9935.938,
+                "correlation": 0.032804
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "size_18": {
+      "analysis_window_s": [
+        0.1,
+        1.6
+      ],
+      "outputs": {
+        "output_L": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 4854,
+              "delay_ms": 50.5625,
+              "correlation": 0.043277
+            },
+            {
+              "samples": 3761,
+              "delay_ms": 39.177083,
+              "correlation": 0.032344
+            },
+            {
+              "samples": 9273,
+              "delay_ms": 96.59375,
+              "correlation": 0.03206
+            },
+            {
+              "samples": 7816,
+              "delay_ms": 81.416667,
+              "correlation": 0.031526
+            },
+            {
+              "samples": 3038,
+              "delay_ms": 31.645833,
+              "correlation": 0.03083
+            },
+            {
+              "samples": 9995,
+              "delay_ms": 104.114583,
+              "correlation": 0.029855
+            },
+            {
+              "samples": 9419,
+              "delay_ms": 98.114583,
+              "correlation": 0.028809
+            },
+            {
+              "samples": 10499,
+              "delay_ms": 109.364583,
+              "correlation": 0.02838
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 4854.8256,
+            "period_ms": 50.5711,
+            "intercept_samples": -0.973,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4853.853,
+                "correlation": 0.043277
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9708.678,
+                "correlation": 0.014567
+              }
+            ]
+          }
+        },
+        "output_R": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 640,
+              "delay_ms": 6.666667,
+              "correlation": 0.047807
+            },
+            {
+              "samples": 4968,
+              "delay_ms": 51.75,
+              "correlation": 0.045374
+            },
+            {
+              "samples": 3581,
+              "delay_ms": 37.302083,
+              "correlation": 0.041482
+            },
+            {
+              "samples": 10394,
+              "delay_ms": 108.270833,
+              "correlation": 0.037383
+            },
+            {
+              "samples": 9759,
+              "delay_ms": 101.65625,
+              "correlation": 0.034599
+            },
+            {
+              "samples": 6096,
+              "delay_ms": 63.5,
+              "correlation": 0.032821
+            },
+            {
+              "samples": 5456,
+              "delay_ms": 56.833333,
+              "correlation": 0.032173
+            },
+            {
+              "samples": 11034,
+              "delay_ms": 114.9375,
+              "correlation": 0.032095
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 4968.0854,
+            "period_ms": 51.750889,
+            "intercept_samples": -0.096,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4967.989,
+                "correlation": 0.045374
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9936.075,
+                "correlation": 0.027295
+              }
+            ]
+          }
+        }
+      },
+      "pathwise": [
+        {
+          "path": "input_L_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 4854.8876,
+            "period_ms": 50.571746,
+            "intercept_samples": -1.0488,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4853.839,
+                "correlation": 0.069903
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9708.726,
+                "correlation": 0.033408
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_L_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 4968.2321,
+            "period_ms": 51.752418,
+            "intercept_samples": -0.8176,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4967.415,
+                "correlation": 0.02068
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9935.647,
+                "correlation": 0.004636
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 4851.0392,
+            "period_ms": 50.531658,
+            "intercept_samples": 2.8793,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4853.919,
+                "correlation": 0.011942
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9704.958,
+                "correlation": 0.000761
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 4968.0369,
+            "period_ms": 51.750384,
+            "intercept_samples": 0.0973,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4968.134,
+                "correlation": 0.065188
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9936.171,
+                "correlation": 0.046302
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "size_24": {
+      "analysis_window_s": [
+        0.1,
+        1.6
+      ],
+      "outputs": {
+        "output_L": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 7816,
+              "delay_ms": 81.416667,
+              "correlation": 0.036101
+            },
+            {
+              "samples": 8748,
+              "delay_ms": 91.125,
+              "correlation": 0.035156
+            },
+            {
+              "samples": 9273,
+              "delay_ms": 96.59375,
+              "correlation": 0.032755
+            },
+            {
+              "samples": 4854,
+              "delay_ms": 50.5625,
+              "correlation": 0.031709
+            },
+            {
+              "samples": 10447,
+              "delay_ms": 108.822917,
+              "correlation": 0.031364
+            },
+            {
+              "samples": 9419,
+              "delay_ms": 98.114583,
+              "correlation": 0.030894
+            },
+            {
+              "samples": 6317,
+              "delay_ms": 65.802083,
+              "correlation": 0.028835
+            },
+            {
+              "samples": 3761,
+              "delay_ms": 39.177083,
+              "correlation": 0.028177
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 4854.8217,
+            "period_ms": 50.57106,
+            "intercept_samples": -0.8907,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4853.931,
+                "correlation": 0.031709
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9708.753,
+                "correlation": 0.009035
+              }
+            ]
+          }
+        },
+        "output_R": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 4968,
+              "delay_ms": 51.75,
+              "correlation": 0.042503
+            },
+            {
+              "samples": 641,
+              "delay_ms": 6.677083,
+              "correlation": 0.03847
+            },
+            {
+              "samples": 9936,
+              "delay_ms": 103.5,
+              "correlation": 0.036828
+            },
+            {
+              "samples": 5618,
+              "delay_ms": 58.520833,
+              "correlation": 0.036248
+            },
+            {
+              "samples": 1015,
+              "delay_ms": 10.572917,
+              "correlation": 0.034795
+            },
+            {
+              "samples": 2500,
+              "delay_ms": 26.041667,
+              "correlation": 0.034623
+            },
+            {
+              "samples": 2700,
+              "delay_ms": 28.125,
+              "correlation": 0.032935
+            },
+            {
+              "samples": 9323,
+              "delay_ms": 97.114583,
+              "correlation": 0.032294
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 4967.7095,
+            "period_ms": 51.746974,
+            "intercept_samples": 0.4695,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4968.179,
+                "correlation": 0.042503
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9935.888,
+                "correlation": 0.036828
+              }
+            ]
+          }
+        }
+      },
+      "pathwise": [
+        {
+          "path": "input_L_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 4854.6396,
+            "period_ms": 50.569163,
+            "intercept_samples": -0.6406,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4853.999,
+                "correlation": 0.048718
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9708.639,
+                "correlation": 0.014697
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_L_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 4968.5233,
+            "period_ms": 51.755451,
+            "intercept_samples": -0.1005,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4968.423,
+                "correlation": 0.021894
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9936.946,
+                "correlation": 0.013583
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 4855.526,
+            "period_ms": 50.578396,
+            "intercept_samples": -1.926,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4853.6,
+                "correlation": 0.011751
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9709.126,
+                "correlation": 0.002739
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 4967.6268,
+            "period_ms": 51.746113,
+            "intercept_samples": 0.4757,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 4968.103,
+                "correlation": 0.059016
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 9935.729,
+                "correlation": 0.057875
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "diffusion_density_sweep": {
+    "diff1_dens9_size1": {
+      "analysis_window_s": [
+        0.1,
+        1.6
+      ],
+      "outputs": {
+        "output_L": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 3707,
+              "delay_ms": 38.614583,
+              "correlation": 0.115803
+            },
+            {
+              "samples": 7413,
+              "delay_ms": 77.21875,
+              "correlation": 0.055737
+            },
+            {
+              "samples": 8748,
+              "delay_ms": 91.125,
+              "correlation": 0.047367
+            },
+            {
+              "samples": 11024,
+              "delay_ms": 114.833333,
+              "correlation": 0.040009
+            },
+            {
+              "samples": 9273,
+              "delay_ms": 96.59375,
+              "correlation": 0.03833
+            },
+            {
+              "samples": 4465,
+              "delay_ms": 46.510417,
+              "correlation": 0.035997
+            },
+            {
+              "samples": 1339,
+              "delay_ms": 13.947917,
+              "correlation": 0.035427
+            },
+            {
+              "samples": 4613,
+              "delay_ms": 48.052083,
+              "correlation": 0.034944
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.6334,
+            "period_ms": 38.610765,
+            "intercept_samples": -0.0179,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.612,
+                "correlation": 0.115803
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.257,
+                "correlation": 0.055737
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11119.878,
+                "correlation": 0.027453
+              }
+            ]
+          }
+        },
+        "output_R": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.124469
+            },
+            {
+              "samples": 7644,
+              "delay_ms": 79.625,
+              "correlation": 0.066586
+            },
+            {
+              "samples": 1338,
+              "delay_ms": 13.9375,
+              "correlation": 0.059275
+            },
+            {
+              "samples": 641,
+              "delay_ms": 6.677083,
+              "correlation": 0.051968
+            },
+            {
+              "samples": 4938,
+              "delay_ms": 51.4375,
+              "correlation": 0.047699
+            },
+            {
+              "samples": 5455,
+              "delay_ms": 56.822917,
+              "correlation": 0.042581
+            },
+            {
+              "samples": 2676,
+              "delay_ms": 27.875,
+              "correlation": 0.037966
+            },
+            {
+              "samples": 8763,
+              "delay_ms": 91.28125,
+              "correlation": 0.037728
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 3822.0978,
+            "period_ms": 39.813519,
+            "intercept_samples": 0.0218,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.094,
+                "correlation": 0.124469
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7644.269,
+                "correlation": 0.066586
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11466.289,
+                "correlation": 0.034381
+              }
+            ]
+          }
+        }
+      },
+      "pathwise": [
+        {
+          "path": "input_L_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.8854,
+            "period_ms": 38.613389,
+            "intercept_samples": -0.3579,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.667,
+                "correlation": 0.156924
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.133,
+                "correlation": 0.070653
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11120.438,
+                "correlation": 0.048809
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_L_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 3822.2465,
+            "period_ms": 39.815068,
+            "intercept_samples": -0.1388,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.141,
+                "correlation": 0.098153
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7644.289,
+                "correlation": 0.048638
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11466.633,
+                "correlation": 0.011332
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.1459,
+            "period_ms": 38.605687,
+            "intercept_samples": 0.6448,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.506,
+                "correlation": 0.075847
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.506,
+                "correlation": 0.041733
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11118.798,
+                "correlation": 0.01177
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 3822.0705,
+            "period_ms": 39.813235,
+            "intercept_samples": 0.0365,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.067,
+                "correlation": 0.146925
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7644.257,
+                "correlation": 0.082647
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11466.209,
+                "correlation": 0.055614
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "diff9_dens1_size1": {
+      "analysis_window_s": [
+        0.1,
+        1.6
+      ],
+      "outputs": {
+        "output_L": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 3707,
+              "delay_ms": 38.614583,
+              "correlation": 0.104252
+            },
+            {
+              "samples": 7413,
+              "delay_ms": 77.21875,
+              "correlation": 0.06608
+            },
+            {
+              "samples": 5661,
+              "delay_ms": 58.96875,
+              "correlation": 0.046032
+            },
+            {
+              "samples": 10444,
+              "delay_ms": 108.791667,
+              "correlation": 0.038867
+            },
+            {
+              "samples": 10719,
+              "delay_ms": 111.65625,
+              "correlation": 0.035303
+            },
+            {
+              "samples": 4056,
+              "delay_ms": 42.25,
+              "correlation": 0.034504
+            },
+            {
+              "samples": 3391,
+              "delay_ms": 35.322917,
+              "correlation": 0.034118
+            },
+            {
+              "samples": 6807,
+              "delay_ms": 70.90625,
+              "correlation": 0.032083
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.5514,
+            "period_ms": 38.609911,
+            "intercept_samples": -0.0351,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.503,
+                "correlation": 0.104252
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.095,
+                "correlation": 0.06608
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11119.606,
+                "correlation": 0.029443
+              }
+            ]
+          }
+        },
+        "output_R": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.114194
+            },
+            {
+              "samples": 7644,
+              "delay_ms": 79.625,
+              "correlation": 0.056256
+            },
+            {
+              "samples": 1337,
+              "delay_ms": 13.927083,
+              "correlation": 0.052858
+            },
+            {
+              "samples": 2677,
+              "delay_ms": 27.885417,
+              "correlation": 0.047574
+            },
+            {
+              "samples": 6280,
+              "delay_ms": 65.416667,
+              "correlation": 0.042228
+            },
+            {
+              "samples": 3581,
+              "delay_ms": 37.302083,
+              "correlation": 0.040207
+            },
+            {
+              "samples": 4556,
+              "delay_ms": 47.458333,
+              "correlation": 0.038864
+            },
+            {
+              "samples": 7256,
+              "delay_ms": 75.583333,
+              "correlation": 0.038176
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 3822.0821,
+            "period_ms": 39.813355,
+            "intercept_samples": -0.0414,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3821.996,
+                "correlation": 0.114194
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7644.212,
+                "correlation": 0.056256
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11466.16,
+                "correlation": 0.028353
+              }
+            ]
+          }
+        }
+      },
+      "pathwise": [
+        {
+          "path": "input_L_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.3744,
+            "period_ms": 38.608067,
+            "intercept_samples": 0.2548,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.534,
+                "correlation": 0.13522
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.194,
+                "correlation": 0.095966
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11119.283,
+                "correlation": 0.04236
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_L_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 3822.5823,
+            "period_ms": 39.818566,
+            "intercept_samples": -0.752,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3821.936,
+                "correlation": 0.098472
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7644.202,
+                "correlation": 0.042242
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11467.1,
+                "correlation": 0.021563
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.7248,
+            "period_ms": 38.611716,
+            "intercept_samples": -0.3538,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.462,
+                "correlation": 0.07325
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7412.914,
+                "correlation": 0.036127
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11119.911,
+                "correlation": 0.018608
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 3821.9882,
+            "period_ms": 39.812377,
+            "intercept_samples": 0.114,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.038,
+                "correlation": 0.128742
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7644.218,
+                "correlation": 0.069457
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11466.015,
+                "correlation": 0.036203
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "diff9_dens9_size1": {
+      "analysis_window_s": [
+        0.1,
+        1.6
+      ],
+      "outputs": {
+        "output_L": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 3707,
+              "delay_ms": 38.614583,
+              "correlation": 0.119444
+            },
+            {
+              "samples": 7413,
+              "delay_ms": 77.21875,
+              "correlation": 0.061829
+            },
+            {
+              "samples": 3392,
+              "delay_ms": 35.333333,
+              "correlation": 0.040715
+            },
+            {
+              "samples": 1297,
+              "delay_ms": 13.510417,
+              "correlation": 0.032829
+            },
+            {
+              "samples": 1587,
+              "delay_ms": 16.53125,
+              "correlation": -0.031347
+            },
+            {
+              "samples": 4592,
+              "delay_ms": 47.833333,
+              "correlation": 0.030983
+            },
+            {
+              "samples": 6821,
+              "delay_ms": 71.052083,
+              "correlation": 0.030396
+            },
+            {
+              "samples": 493,
+              "delay_ms": 5.135417,
+              "correlation": 0.029357
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.3666,
+            "period_ms": 38.607986,
+            "intercept_samples": 0.3169,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.658,
+                "correlation": 0.119444
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.101,
+                "correlation": 0.061829
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11119.391,
+                "correlation": 0.0177
+              }
+            ]
+          }
+        },
+        "output_R": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.122098
+            },
+            {
+              "samples": 7644,
+              "delay_ms": 79.625,
+              "correlation": 0.064121
+            },
+            {
+              "samples": 1338,
+              "delay_ms": 13.9375,
+              "correlation": 0.039325
+            },
+            {
+              "samples": 927,
+              "delay_ms": 9.65625,
+              "correlation": 0.037438
+            },
+            {
+              "samples": 10295,
+              "delay_ms": 107.239583,
+              "correlation": 0.036935
+            },
+            {
+              "samples": 3535,
+              "delay_ms": 36.822917,
+              "correlation": 0.036193
+            },
+            {
+              "samples": 355,
+              "delay_ms": 3.697917,
+              "correlation": 0.035678
+            },
+            {
+              "samples": 3035,
+              "delay_ms": 31.614583,
+              "correlation": 0.033415
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 3822.185,
+            "period_ms": 39.814427,
+            "intercept_samples": -0.1242,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.038,
+                "correlation": 0.122098
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7644.292,
+                "correlation": 0.064121
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11466.408,
+                "correlation": 0.019317
+              }
+            ]
+          }
+        }
+      },
+      "pathwise": [
+        {
+          "path": "input_L_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.1191,
+            "period_ms": 38.605407,
+            "intercept_samples": 0.6612,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.674,
+                "correlation": 0.118366
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.112,
+                "correlation": 0.057133
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11118.912,
+                "correlation": 0.028414
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_L_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 3821.8856,
+            "period_ms": 39.811308,
+            "intercept_samples": 0.4138,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.21,
+                "correlation": 0.105487
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7644.363,
+                "correlation": 0.066746
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11465.981,
+                "correlation": 0.019445
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.8379,
+            "period_ms": 38.612895,
+            "intercept_samples": -0.326,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.641,
+                "correlation": 0.120534
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.092,
+                "correlation": 0.06652
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11120.317,
+                "correlation": 0.012338
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 3822.4423,
+            "period_ms": 39.817107,
+            "intercept_samples": -0.5799,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3821.907,
+                "correlation": 0.138061
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7644.215,
+                "correlation": 0.061556
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11466.792,
+                "correlation": 0.02124
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "diff1_dens9_size24": {
+      "analysis_window_s": [
+        0.1,
+        1.6
+      ],
+      "outputs": {
+        "output_L": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 3706,
+              "delay_ms": 38.604167,
+              "correlation": 0.078745
+            },
+            {
+              "samples": 7413,
+              "delay_ms": 77.21875,
+              "correlation": 0.053418
+            },
+            {
+              "samples": 8748,
+              "delay_ms": 91.125,
+              "correlation": 0.045552
+            },
+            {
+              "samples": 4465,
+              "delay_ms": 46.510417,
+              "correlation": 0.041033
+            },
+            {
+              "samples": 8463,
+              "delay_ms": 88.15625,
+              "correlation": 0.037472
+            },
+            {
+              "samples": 3940,
+              "delay_ms": 41.041667,
+              "correlation": 0.033657
+            },
+            {
+              "samples": 349,
+              "delay_ms": 3.635417,
+              "correlation": 0.032305
+            },
+            {
+              "samples": 525,
+              "delay_ms": 5.46875,
+              "correlation": 0.031804
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.6868,
+            "period_ms": 38.611321,
+            "intercept_samples": -0.1729,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.442,
+                "correlation": 0.078745
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.344,
+                "correlation": 0.053418
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11119.816,
+                "correlation": 0.023471
+              }
+            ]
+          }
+        },
+        "output_R": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.070614
+            },
+            {
+              "samples": 5455,
+              "delay_ms": 56.822917,
+              "correlation": 0.046983
+            },
+            {
+              "samples": 4938,
+              "delay_ms": 51.4375,
+              "correlation": 0.045543
+            },
+            {
+              "samples": 575,
+              "delay_ms": 5.989583,
+              "correlation": 0.042054
+            },
+            {
+              "samples": 1338,
+              "delay_ms": 13.9375,
+              "correlation": 0.038207
+            },
+            {
+              "samples": 3570,
+              "delay_ms": 37.1875,
+              "correlation": 0.03599
+            },
+            {
+              "samples": 640,
+              "delay_ms": 6.666667,
+              "correlation": 0.035191
+            },
+            {
+              "samples": 6776,
+              "delay_ms": 70.583333,
+              "correlation": 0.033822
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 3821.8982,
+            "period_ms": 39.811439,
+            "intercept_samples": 0.1425,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.046,
+                "correlation": 0.070614
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7643.929,
+                "correlation": 0.033662
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11465.842,
+                "correlation": 0.017883
+              }
+            ]
+          }
+        }
+      },
+      "pathwise": [
+        {
+          "path": "input_L_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.4877,
+            "period_ms": 38.609247,
+            "intercept_samples": 0.1306,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.541,
+                "correlation": 0.118093
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.26,
+                "correlation": 0.086057
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11119.517,
+                "correlation": 0.032546
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_L_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 3825.223,
+            "period_ms": 39.846073,
+            "intercept_samples": -6.6648,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3818.581,
+                "correlation": 0.011265
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7643.736,
+                "correlation": 0.003928
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11469.027,
+                "correlation": 0.010243
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 3707.0218,
+            "period_ms": 38.61481,
+            "intercept_samples": -0.7429,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.124,
+                "correlation": 0.037289
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.61,
+                "correlation": 0.019837
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11120.168,
+                "correlation": 0.014097
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 3821.8403,
+            "period_ms": 39.810836,
+            "intercept_samples": 0.2514,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.071,
+                "correlation": 0.129095
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7643.974,
+                "correlation": 0.060063
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11465.751,
+                "correlation": 0.031606
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "diff9_dens1_size24": {
+      "analysis_window_s": [
+        0.1,
+        1.6
+      ],
+      "outputs": {
+        "output_L": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 3707,
+              "delay_ms": 38.614583,
+              "correlation": 0.059157
+            },
+            {
+              "samples": 5661,
+              "delay_ms": 58.96875,
+              "correlation": 0.049954
+            },
+            {
+              "samples": 3760,
+              "delay_ms": 39.166667,
+              "correlation": 0.043913
+            },
+            {
+              "samples": 8390,
+              "delay_ms": 87.395833,
+              "correlation": 0.042338
+            },
+            {
+              "samples": 2155,
+              "delay_ms": 22.447917,
+              "correlation": 0.040462
+            },
+            {
+              "samples": 9995,
+              "delay_ms": 104.114583,
+              "correlation": 0.040439
+            },
+            {
+              "samples": 7816,
+              "delay_ms": 81.416667,
+              "correlation": 0.037045
+            },
+            {
+              "samples": 10444,
+              "delay_ms": 108.791667,
+              "correlation": 0.036412
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.0359,
+            "period_ms": 38.604541,
+            "intercept_samples": 0.86,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.729,
+                "correlation": 0.059157
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.266,
+                "correlation": 0.034137
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11118.801,
+                "correlation": 0.011375
+              }
+            ]
+          }
+        },
+        "output_R": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.055751
+            },
+            {
+              "samples": 9759,
+              "delay_ms": 101.65625,
+              "correlation": 0.045244
+            },
+            {
+              "samples": 3581,
+              "delay_ms": 37.302083,
+              "correlation": 0.042908
+            },
+            {
+              "samples": 3975,
+              "delay_ms": 41.40625,
+              "correlation": 0.041588
+            },
+            {
+              "samples": 824,
+              "delay_ms": 8.583333,
+              "correlation": 0.041433
+            },
+            {
+              "samples": 600,
+              "delay_ms": 6.25,
+              "correlation": 0.040214
+            },
+            {
+              "samples": 8960,
+              "delay_ms": 93.333333,
+              "correlation": 0.037966
+            },
+            {
+              "samples": 7644,
+              "delay_ms": 79.625,
+              "correlation": 0.037243
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 3822.1272,
+            "period_ms": 39.813825,
+            "intercept_samples": -0.1769,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3821.989,
+                "correlation": 0.055751
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7644.0,
+                "correlation": 0.037243
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11466.244,
+                "correlation": 0.019089
+              }
+            ]
+          }
+        }
+      },
+      "pathwise": [
+        {
+          "path": "input_L_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.0765,
+            "period_ms": 38.604964,
+            "intercept_samples": 0.9433,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.776,
+                "correlation": 0.065089
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.583,
+                "correlation": 0.039052
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11118.929,
+                "correlation": 0.014543
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_L_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 3820.0197,
+            "period_ms": 39.791872,
+            "intercept_samples": 2.3471,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3821.691,
+                "correlation": 0.020868
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7643.739,
+                "correlation": 0.028133
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11461.73,
+                "correlation": 0.010878
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 3703.3097,
+            "period_ms": 38.576143,
+            "intercept_samples": 4.3016,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.683,
+                "correlation": 0.051793
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7412.778,
+                "correlation": 0.029775
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11113.302,
+                "correlation": 0.01438
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 3822.0847,
+            "period_ms": 39.813383,
+            "intercept_samples": -0.026,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.067,
+                "correlation": 0.085918
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7644.127,
+                "correlation": 0.045528
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11466.236,
+                "correlation": 0.030845
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "diff9_dens9_size24": {
+      "analysis_window_s": [
+        0.1,
+        1.6
+      ],
+      "outputs": {
+        "output_L": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 3707,
+              "delay_ms": 38.614583,
+              "correlation": 0.077603
+            },
+            {
+              "samples": 7413,
+              "delay_ms": 77.21875,
+              "correlation": 0.042439
+            },
+            {
+              "samples": 314,
+              "delay_ms": 3.270833,
+              "correlation": 0.037551
+            },
+            {
+              "samples": 410,
+              "delay_ms": 4.270833,
+              "correlation": 0.037255
+            },
+            {
+              "samples": 2209,
+              "delay_ms": 23.010417,
+              "correlation": -0.032953
+            },
+            {
+              "samples": 9821,
+              "delay_ms": 102.302083,
+              "correlation": 0.031127
+            },
+            {
+              "samples": 4158,
+              "delay_ms": 43.3125,
+              "correlation": 0.030681
+            },
+            {
+              "samples": 4472,
+              "delay_ms": 46.583333,
+              "correlation": 0.029925
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.2507,
+            "period_ms": 38.606778,
+            "intercept_samples": 0.6441,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.751,
+                "correlation": 0.077603
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.433,
+                "correlation": 0.042439
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11119.253,
+                "correlation": 0.018383
+              }
+            ]
+          }
+        },
+        "output_R": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.068885
+            },
+            {
+              "samples": 10295,
+              "delay_ms": 107.239583,
+              "correlation": 0.037594
+            },
+            {
+              "samples": 927,
+              "delay_ms": 9.65625,
+              "correlation": 0.037259
+            },
+            {
+              "samples": 1337,
+              "delay_ms": 13.927083,
+              "correlation": 0.036259
+            },
+            {
+              "samples": 7644,
+              "delay_ms": 79.625,
+              "correlation": 0.035255
+            },
+            {
+              "samples": 9503,
+              "delay_ms": 98.989583,
+              "correlation": 0.034549
+            },
+            {
+              "samples": 10571,
+              "delay_ms": 110.114583,
+              "correlation": 0.032833
+            },
+            {
+              "samples": 6370,
+              "delay_ms": 66.354167,
+              "correlation": 0.030093
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 3821.6604,
+            "period_ms": 39.808963,
+            "intercept_samples": 0.5834,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.173,
+                "correlation": 0.068885
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7644.047,
+                "correlation": 0.035255
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11465.493,
+                "correlation": 0.013675
+              }
+            ]
+          }
+        }
+      },
+      "pathwise": [
+        {
+          "path": "input_L_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.0077,
+            "period_ms": 38.604247,
+            "intercept_samples": 1.0627,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.88,
+                "correlation": 0.074383
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.46,
+                "correlation": 0.050217
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11118.895,
+                "correlation": 0.024175
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_L_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 3821.1041,
+            "period_ms": 39.803167,
+            "intercept_samples": 1.4071,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.433,
+                "correlation": 0.046968
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7643.771,
+                "correlation": 0.030967
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11464.641,
+                "correlation": 0.015938
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.5689,
+            "period_ms": 38.610093,
+            "intercept_samples": 0.129,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.635,
+                "correlation": 0.081259
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.392,
+                "correlation": 0.033938
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11119.773,
+                "correlation": 0.013927
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 3822.0607,
+            "period_ms": 39.813132,
+            "intercept_samples": 0.0285,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.052,
+                "correlation": 0.08991
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7644.225,
+                "correlation": 0.039397
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11466.173,
+                "correlation": 0.017635
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "diff1_dens9_size12": {
+      "analysis_window_s": [
+        0.1,
+        1.6
+      ],
+      "outputs": {
+        "output_L": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 3706,
+              "delay_ms": 38.604167,
+              "correlation": 0.099551
+            },
+            {
+              "samples": 9273,
+              "delay_ms": 96.59375,
+              "correlation": 0.045788
+            },
+            {
+              "samples": 7413,
+              "delay_ms": 77.21875,
+              "correlation": 0.039135
+            },
+            {
+              "samples": 444,
+              "delay_ms": 4.625,
+              "correlation": -0.037657
+            },
+            {
+              "samples": 11120,
+              "delay_ms": 115.833333,
+              "correlation": 0.0371
+            },
+            {
+              "samples": 3940,
+              "delay_ms": 41.041667,
+              "correlation": 0.03365
+            },
+            {
+              "samples": 8748,
+              "delay_ms": 91.125,
+              "correlation": 0.033373
+            },
+            {
+              "samples": 3038,
+              "delay_ms": 31.645833,
+              "correlation": 0.03306
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.6504,
+            "period_ms": 38.610942,
+            "intercept_samples": -0.1849,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.499,
+                "correlation": 0.099551
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.049,
+                "correlation": 0.039135
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11119.799,
+                "correlation": 0.0371
+              }
+            ]
+          }
+        },
+        "output_R": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.101231
+            },
+            {
+              "samples": 4938,
+              "delay_ms": 51.4375,
+              "correlation": 0.061797
+            },
+            {
+              "samples": 5456,
+              "delay_ms": 56.833333,
+              "correlation": 0.046581
+            },
+            {
+              "samples": 641,
+              "delay_ms": 6.677083,
+              "correlation": 0.044356
+            },
+            {
+              "samples": 7644,
+              "delay_ms": 79.625,
+              "correlation": 0.044144
+            },
+            {
+              "samples": 1338,
+              "delay_ms": 13.9375,
+              "correlation": 0.043255
+            },
+            {
+              "samples": 9188,
+              "delay_ms": 95.708333,
+              "correlation": 0.039857
+            },
+            {
+              "samples": 5618,
+              "delay_ms": 58.520833,
+              "correlation": 0.037277
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 3822.0453,
+            "period_ms": 39.812972,
+            "intercept_samples": -0.0367,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.114,
+                "correlation": 0.101231
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7643.842,
+                "correlation": 0.044144
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11466.205,
+                "correlation": 0.01788
+              }
+            ]
+          }
+        }
+      },
+      "pathwise": [
+        {
+          "path": "input_L_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.6272,
+            "period_ms": 38.6107,
+            "intercept_samples": -0.1639,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.484,
+                "correlation": 0.151825
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.048,
+                "correlation": 0.069598
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11119.739,
+                "correlation": 0.067537
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_L_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 3824.5342,
+            "period_ms": 39.838898,
+            "intercept_samples": -3.3154,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.327,
+                "correlation": 0.05749
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7643.537,
+                "correlation": 0.029191
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11471.395,
+                "correlation": 0.009353
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.7273,
+            "period_ms": 38.611743,
+            "intercept_samples": -0.2609,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.537,
+                "correlation": 0.046871
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.053,
+                "correlation": 0.008763
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11119.992,
+                "correlation": 0.006822
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 3822.1054,
+            "period_ms": 39.813598,
+            "intercept_samples": -0.1274,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.04,
+                "correlation": 0.139316
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7643.958,
+                "correlation": 0.057527
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11466.251,
+                "correlation": 0.030624
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "diff9_dens1_size12": {
+      "analysis_window_s": [
+        0.1,
+        1.6
+      ],
+      "outputs": {
+        "output_L": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 3707,
+              "delay_ms": 38.614583,
+              "correlation": 0.080774
+            },
+            {
+              "samples": 9995,
+              "delay_ms": 104.114583,
+              "correlation": 0.051646
+            },
+            {
+              "samples": 7413,
+              "delay_ms": 77.21875,
+              "correlation": 0.049877
+            },
+            {
+              "samples": 5661,
+              "delay_ms": 58.96875,
+              "correlation": 0.048969
+            },
+            {
+              "samples": 6807,
+              "delay_ms": 70.90625,
+              "correlation": 0.047729
+            },
+            {
+              "samples": 7817,
+              "delay_ms": 81.427083,
+              "correlation": 0.04343
+            },
+            {
+              "samples": 3761,
+              "delay_ms": 39.177083,
+              "correlation": 0.040142
+            },
+            {
+              "samples": 6721,
+              "delay_ms": 70.010417,
+              "correlation": 0.03575
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.6778,
+            "period_ms": 38.611227,
+            "intercept_samples": -0.1441,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.54,
+                "correlation": 0.080774
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.199,
+                "correlation": 0.049877
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11119.896,
+                "correlation": 0.016994
+              }
+            ]
+          }
+        },
+        "output_R": {
+          "strongest_periods_3_to_120ms": [
+            {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.0954
+            },
+            {
+              "samples": 7644,
+              "delay_ms": 79.625,
+              "correlation": 0.056211
+            },
+            {
+              "samples": 3581,
+              "delay_ms": 37.302083,
+              "correlation": 0.048761
+            },
+            {
+              "samples": 1337,
+              "delay_ms": 13.927083,
+              "correlation": 0.043572
+            },
+            {
+              "samples": 6281,
+              "delay_ms": 65.427083,
+              "correlation": 0.041542
+            },
+            {
+              "samples": 9323,
+              "delay_ms": 97.114583,
+              "correlation": 0.039827
+            },
+            {
+              "samples": 8960,
+              "delay_ms": 93.333333,
+              "correlation": 0.039159
+            },
+            {
+              "samples": 5618,
+              "delay_ms": 58.520833,
+              "correlation": 0.036574
+            }
+          ],
+          "harmonic_spacing_fit": {
+            "period_samples": 3821.8794,
+            "period_ms": 39.811244,
+            "intercept_samples": 0.3902,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.194,
+                "correlation": 0.0954
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7644.3,
+                "correlation": 0.056211
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11465.953,
+                "correlation": 0.025263
+              }
+            ]
+          }
+        }
+      },
+      "pathwise": [
+        {
+          "path": "input_L_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 3706.4562,
+            "period_ms": 38.608919,
+            "intercept_samples": 0.1679,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.519,
+                "correlation": 0.099706
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7413.29,
+                "correlation": 0.065666
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11119.432,
+                "correlation": 0.024143
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_L_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 3821.6854,
+            "period_ms": 39.809223,
+            "intercept_samples": 0.7621,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.297,
+                "correlation": 0.068767
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7644.435,
+                "correlation": 0.042462
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11465.668,
+                "correlation": 0.021488
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_L",
+          "harmonic_spacing_fit": {
+            "period_samples": 3707.2902,
+            "period_ms": 38.617606,
+            "intercept_samples": -1.0192,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3706.575,
+                "correlation": 0.059601
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7412.953,
+                "correlation": 0.033009
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11121.156,
+                "correlation": 0.013389
+              }
+            ]
+          }
+        },
+        {
+          "path": "input_R_to_output_R",
+          "harmonic_spacing_fit": {
+            "period_samples": 3821.9585,
+            "period_ms": 39.812068,
+            "intercept_samples": 0.2268,
+            "harmonic_fit_r2": 1.0,
+            "harmonics": [
+              {
+                "multiple": 1,
+                "peak_samples": 3822.142,
+                "correlation": 0.118706
+              },
+              {
+                "multiple": 2,
+                "peak_samples": 7644.23,
+                "correlation": 0.068909
+              },
+              {
+                "multiple": 3,
+                "peak_samples": 11466.059,
+                "correlation": 0.02873
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "caveats": [
+    "These are measured recurrence-period hypotheses, not a unique realization of the hidden DSP.",
+    "Most parameter sweeps have one recorded take per setting; the independent repeated confirmation is available only for RT=2.",
+    "The RT30 sweep has no strong broadband repeat peak in the first 120 ms lag range under the measured noise floor.",
+    "A harmonic fit using only two observed repeats has an exactly determined line; its R-squared is not independent evidence. Use the repeat locations, their correlation strengths, and cross-setting stability instead."
+  ],
+  "summary": {
+    "dominant_output_delay_difference_samples": 115.5,
+    "dominant_output_delay_difference_ms": 1.203125,
+    "inference": "Across RT0.2, RT0.5, RT2, and RT8, the output-L and output-R recurrence periods move together, while their separation remains close to 115.5 samples. The Size sweep keeps its dominant periods near 4854/4968 samples while changing correlation strength."
+  }
+}

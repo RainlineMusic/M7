@@ -1,0 +1,1880 @@
+{
+  "sample_rate_hz": 96000,
+  "analysis_window_s": 2.1,
+  "method": "per-path normalized autocorrelation after 100 ms; no gain or timing fit",
+  "path_order": [
+    "input_L_to_output_L",
+    "input_L_to_output_R",
+    "input_R_to_output_L",
+    "input_R_to_output_R"
+  ],
+  "shared_output_path_groups": {
+    "output_L": [
+      0,
+      2
+    ],
+    "output_R": [
+      1,
+      3
+    ]
+  },
+  "captures": {
+    "holdout_C": {
+      "early_onsets": [
+        {
+          "path_index": 0,
+          "threshold_db_relative": -60,
+          "sample": 648,
+          "delay_ms": 6.75
+        },
+        {
+          "path_index": 1,
+          "threshold_db_relative": -60,
+          "sample": 647,
+          "delay_ms": 6.739583
+        },
+        {
+          "path_index": 2,
+          "threshold_db_relative": -60,
+          "sample": 5658,
+          "delay_ms": 58.9375
+        },
+        {
+          "path_index": 3,
+          "threshold_db_relative": -60,
+          "sample": 1951,
+          "delay_ms": 20.322917
+        }
+      ],
+      "windows": {
+        "0.1-0.5s": {
+          "output_L": {
+            "top_periods": [
+              {
+                "samples": 3707,
+                "delay_ms": 38.614583,
+                "correlation": 0.079184
+              },
+              {
+                "samples": 8578,
+                "delay_ms": 89.354167,
+                "correlation": 0.04692
+              },
+              {
+                "samples": 10904,
+                "delay_ms": 113.583333,
+                "correlation": 0.042895
+              },
+              {
+                "samples": 9788,
+                "delay_ms": 101.958333,
+                "correlation": 0.042771
+              },
+              {
+                "samples": 879,
+                "delay_ms": 9.15625,
+                "correlation": 0.040963
+              },
+              {
+                "samples": 11222,
+                "delay_ms": 116.895833,
+                "correlation": 0.03889
+              },
+              {
+                "samples": 350,
+                "delay_ms": 3.645833,
+                "correlation": 0.035587
+              },
+              {
+                "samples": 10139,
+                "delay_ms": 105.614583,
+                "correlation": 0.034859
+              }
+            ],
+            "short_secondary": {
+              "samples": 1445,
+              "delay_ms": 15.052083,
+              "correlation": -0.028372
+            },
+            "primary_band_search": {
+              "samples": 3707,
+              "delay_ms": 38.614583,
+              "correlation": 0.079184
+            },
+            "at_3707_samples": 0.079184,
+            "at_3822_samples": -0.015802,
+            "at_2x_3707": 0.026654,
+            "at_2x_3822": 0.003246
+          },
+          "output_R": {
+            "top_periods": [
+              {
+                "samples": 3822,
+                "delay_ms": 39.8125,
+                "correlation": 0.089242
+              },
+              {
+                "samples": 8709,
+                "delay_ms": 90.71875,
+                "correlation": 0.04611
+              },
+              {
+                "samples": 8273,
+                "delay_ms": 86.177083,
+                "correlation": 0.04159
+              },
+              {
+                "samples": 7644,
+                "delay_ms": 79.625,
+                "correlation": 0.039997
+              },
+              {
+                "samples": 5960,
+                "delay_ms": 62.083333,
+                "correlation": 0.038755
+              },
+              {
+                "samples": 8763,
+                "delay_ms": 91.28125,
+                "correlation": 0.037215
+              },
+              {
+                "samples": 1338,
+                "delay_ms": 13.9375,
+                "correlation": 0.036881
+              },
+              {
+                "samples": 6389,
+                "delay_ms": 66.552083,
+                "correlation": 0.035313
+              }
+            ],
+            "short_secondary": {
+              "samples": 1338,
+              "delay_ms": 13.9375,
+              "correlation": 0.036881
+            },
+            "primary_band_search": {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.089242
+            },
+            "at_3707_samples": -0.01156,
+            "at_3822_samples": 0.089242,
+            "at_2x_3707": -0.007428,
+            "at_2x_3822": 0.039997
+          }
+        },
+        "0.5-1.0s": {
+          "output_L": {
+            "top_periods": [
+              {
+                "samples": 3706,
+                "delay_ms": 38.604167,
+                "correlation": 0.130435
+              },
+              {
+                "samples": 7413,
+                "delay_ms": 77.21875,
+                "correlation": 0.07357
+              },
+              {
+                "samples": 1297,
+                "delay_ms": 13.510417,
+                "correlation": 0.049685
+              },
+              {
+                "samples": 11120,
+                "delay_ms": 115.833333,
+                "correlation": 0.04087
+              },
+              {
+                "samples": 7658,
+                "delay_ms": 79.770833,
+                "correlation": 0.039874
+              },
+              {
+                "samples": 9208,
+                "delay_ms": 95.916667,
+                "correlation": 0.039651
+              },
+              {
+                "samples": 6819,
+                "delay_ms": 71.03125,
+                "correlation": 0.038755
+              },
+              {
+                "samples": 417,
+                "delay_ms": 4.34375,
+                "correlation": 0.038147
+              }
+            ],
+            "short_secondary": {
+              "samples": 1297,
+              "delay_ms": 13.510417,
+              "correlation": 0.049685
+            },
+            "primary_band_search": {
+              "samples": 3706,
+              "delay_ms": 38.604167,
+              "correlation": 0.130435
+            },
+            "at_3707_samples": 0.129908,
+            "at_3822_samples": 0.001177,
+            "at_2x_3707": 0.057227,
+            "at_2x_3822": 0.005827
+          },
+          "output_R": {
+            "top_periods": [
+              {
+                "samples": 3822,
+                "delay_ms": 39.8125,
+                "correlation": 0.127747
+              },
+              {
+                "samples": 7644,
+                "delay_ms": 79.625,
+                "correlation": 0.066265
+              },
+              {
+                "samples": 1338,
+                "delay_ms": 13.9375,
+                "correlation": 0.053138
+              },
+              {
+                "samples": 11466,
+                "delay_ms": 119.4375,
+                "correlation": 0.043815
+              },
+              {
+                "samples": 853,
+                "delay_ms": 8.885417,
+                "correlation": 0.039002
+              },
+              {
+                "samples": 10217,
+                "delay_ms": 106.427083,
+                "correlation": 0.035546
+              },
+              {
+                "samples": 2676,
+                "delay_ms": 27.875,
+                "correlation": 0.032636
+              },
+              {
+                "samples": 2387,
+                "delay_ms": 24.864583,
+                "correlation": 0.032615
+              }
+            ],
+            "short_secondary": {
+              "samples": 1338,
+              "delay_ms": 13.9375,
+              "correlation": 0.053138
+            },
+            "primary_band_search": {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.127747
+            },
+            "at_3707_samples": -0.000976,
+            "at_3822_samples": 0.127747,
+            "at_2x_3707": 0.015208,
+            "at_2x_3822": 0.066265
+          }
+        },
+        "1.0-1.6s": {
+          "output_L": {
+            "top_periods": [
+              {
+                "samples": 3707,
+                "delay_ms": 38.614583,
+                "correlation": 0.116782
+              },
+              {
+                "samples": 7413,
+                "delay_ms": 77.21875,
+                "correlation": 0.071587
+              },
+              {
+                "samples": 3893,
+                "delay_ms": 40.552083,
+                "correlation": 0.038401
+              },
+              {
+                "samples": 1297,
+                "delay_ms": 13.510417,
+                "correlation": 0.038052
+              },
+              {
+                "samples": 1041,
+                "delay_ms": 10.84375,
+                "correlation": 0.034684
+              },
+              {
+                "samples": 11120,
+                "delay_ms": 115.833333,
+                "correlation": 0.03416
+              },
+              {
+                "samples": 1417,
+                "delay_ms": 14.760417,
+                "correlation": 0.033811
+              },
+              {
+                "samples": 5935,
+                "delay_ms": 61.822917,
+                "correlation": 0.032076
+              }
+            ],
+            "short_secondary": {
+              "samples": 1297,
+              "delay_ms": 13.510417,
+              "correlation": 0.038052
+            },
+            "primary_band_search": {
+              "samples": 3707,
+              "delay_ms": 38.614583,
+              "correlation": 0.116782
+            },
+            "at_3707_samples": 0.116782,
+            "at_3822_samples": -0.003225,
+            "at_2x_3707": 0.062257,
+            "at_2x_3822": -0.009293
+          },
+          "output_R": {
+            "top_periods": [
+              {
+                "samples": 3822,
+                "delay_ms": 39.8125,
+                "correlation": 0.094126
+              },
+              {
+                "samples": 1338,
+                "delay_ms": 13.9375,
+                "correlation": 0.055353
+              },
+              {
+                "samples": 7644,
+                "delay_ms": 79.625,
+                "correlation": 0.051247
+              },
+              {
+                "samples": 8631,
+                "delay_ms": 89.90625,
+                "correlation": 0.041593
+              },
+              {
+                "samples": 5900,
+                "delay_ms": 61.458333,
+                "correlation": 0.035745
+              },
+              {
+                "samples": 8305,
+                "delay_ms": 86.510417,
+                "correlation": 0.035484
+              },
+              {
+                "samples": 2778,
+                "delay_ms": 28.9375,
+                "correlation": 0.03504
+              },
+              {
+                "samples": 509,
+                "delay_ms": 5.302083,
+                "correlation": 0.034985
+              }
+            ],
+            "short_secondary": {
+              "samples": 1338,
+              "delay_ms": 13.9375,
+              "correlation": 0.055353
+            },
+            "primary_band_search": {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.094126
+            },
+            "at_3707_samples": -0.00569,
+            "at_3822_samples": 0.094126,
+            "at_2x_3707": 0.006212,
+            "at_2x_3822": 0.051247
+          }
+        },
+        "0.1-1.6s": {
+          "output_L": {
+            "top_periods": [
+              {
+                "samples": 3707,
+                "delay_ms": 38.614583,
+                "correlation": 0.085883
+              },
+              {
+                "samples": 8578,
+                "delay_ms": 89.354167,
+                "correlation": 0.041153
+              },
+              {
+                "samples": 879,
+                "delay_ms": 9.15625,
+                "correlation": 0.039741
+              },
+              {
+                "samples": 10904,
+                "delay_ms": 113.583333,
+                "correlation": 0.038028
+              },
+              {
+                "samples": 9788,
+                "delay_ms": 101.958333,
+                "correlation": 0.037242
+              },
+              {
+                "samples": 350,
+                "delay_ms": 3.645833,
+                "correlation": 0.034115
+              },
+              {
+                "samples": 7413,
+                "delay_ms": 77.21875,
+                "correlation": 0.033874
+              },
+              {
+                "samples": 11222,
+                "delay_ms": 116.895833,
+                "correlation": 0.032864
+              }
+            ],
+            "short_secondary": {
+              "samples": 1445,
+              "delay_ms": 15.052083,
+              "correlation": -0.025982
+            },
+            "primary_band_search": {
+              "samples": 3707,
+              "delay_ms": 38.614583,
+              "correlation": 0.085883
+            },
+            "at_3707_samples": 0.085883,
+            "at_3822_samples": -0.013766,
+            "at_2x_3707": 0.031159,
+            "at_2x_3822": 0.004347
+          },
+          "output_R": {
+            "top_periods": [
+              {
+                "samples": 3822,
+                "delay_ms": 39.8125,
+                "correlation": 0.094661
+              },
+              {
+                "samples": 7644,
+                "delay_ms": 79.625,
+                "correlation": 0.044657
+              },
+              {
+                "samples": 8709,
+                "delay_ms": 90.71875,
+                "correlation": 0.040706
+              },
+              {
+                "samples": 1338,
+                "delay_ms": 13.9375,
+                "correlation": 0.038828
+              },
+              {
+                "samples": 8273,
+                "delay_ms": 86.177083,
+                "correlation": 0.038085
+              },
+              {
+                "samples": 8763,
+                "delay_ms": 91.28125,
+                "correlation": 0.035609
+              },
+              {
+                "samples": 5960,
+                "delay_ms": 62.083333,
+                "correlation": 0.035609
+              },
+              {
+                "samples": 3107,
+                "delay_ms": 32.364583,
+                "correlation": 0.034015
+              }
+            ],
+            "short_secondary": {
+              "samples": 1338,
+              "delay_ms": 13.9375,
+              "correlation": 0.038828
+            },
+            "primary_band_search": {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.094661
+            },
+            "at_3707_samples": -0.008596,
+            "at_3822_samples": 0.094661,
+            "at_2x_3707": -0.004047,
+            "at_2x_3822": 0.044657
+          }
+        }
+      }
+    },
+    "train_A": {
+      "early_onsets": [
+        {
+          "path_index": 0,
+          "threshold_db_relative": -60,
+          "sample": 648,
+          "delay_ms": 6.75
+        },
+        {
+          "path_index": 1,
+          "threshold_db_relative": -60,
+          "sample": 647,
+          "delay_ms": 6.739583
+        },
+        {
+          "path_index": 2,
+          "threshold_db_relative": -60,
+          "sample": 6259,
+          "delay_ms": 65.197917
+        },
+        {
+          "path_index": 3,
+          "threshold_db_relative": -60,
+          "sample": 1951,
+          "delay_ms": 20.322917
+        }
+      ],
+      "windows": {
+        "0.1-0.5s": {
+          "output_L": {
+            "top_periods": [
+              {
+                "samples": 3707,
+                "delay_ms": 38.614583,
+                "correlation": 0.077101
+              },
+              {
+                "samples": 8578,
+                "delay_ms": 89.354167,
+                "correlation": 0.046578
+              },
+              {
+                "samples": 10904,
+                "delay_ms": 113.583333,
+                "correlation": 0.043552
+              },
+              {
+                "samples": 9788,
+                "delay_ms": 101.958333,
+                "correlation": 0.041186
+              },
+              {
+                "samples": 879,
+                "delay_ms": 9.15625,
+                "correlation": 0.040157
+              },
+              {
+                "samples": 11222,
+                "delay_ms": 116.895833,
+                "correlation": 0.039059
+              },
+              {
+                "samples": 10139,
+                "delay_ms": 105.614583,
+                "correlation": 0.033607
+              },
+              {
+                "samples": 7998,
+                "delay_ms": 83.3125,
+                "correlation": 0.031933
+              }
+            ],
+            "short_secondary": {
+              "samples": 1165,
+              "delay_ms": 12.135417,
+              "correlation": 0.027131
+            },
+            "primary_band_search": {
+              "samples": 3707,
+              "delay_ms": 38.614583,
+              "correlation": 0.077101
+            },
+            "at_3707_samples": 0.077101,
+            "at_3822_samples": -0.018698,
+            "at_2x_3707": 0.022535,
+            "at_2x_3822": -0.000258
+          },
+          "output_R": {
+            "top_periods": [
+              {
+                "samples": 3822,
+                "delay_ms": 39.8125,
+                "correlation": 0.091683
+              },
+              {
+                "samples": 8709,
+                "delay_ms": 90.71875,
+                "correlation": 0.043619
+              },
+              {
+                "samples": 7644,
+                "delay_ms": 79.625,
+                "correlation": 0.041834
+              },
+              {
+                "samples": 8273,
+                "delay_ms": 86.177083,
+                "correlation": 0.04002
+              },
+              {
+                "samples": 6789,
+                "delay_ms": 70.71875,
+                "correlation": 0.037637
+              },
+              {
+                "samples": 1338,
+                "delay_ms": 13.9375,
+                "correlation": 0.036379
+              },
+              {
+                "samples": 795,
+                "delay_ms": 8.28125,
+                "correlation": 0.035201
+              },
+              {
+                "samples": 7460,
+                "delay_ms": 77.708333,
+                "correlation": 0.035049
+              }
+            ],
+            "short_secondary": {
+              "samples": 1338,
+              "delay_ms": 13.9375,
+              "correlation": 0.036379
+            },
+            "primary_band_search": {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.091683
+            },
+            "at_3707_samples": -0.009014,
+            "at_3822_samples": 0.091683,
+            "at_2x_3707": -0.006063,
+            "at_2x_3822": 0.041834
+          }
+        },
+        "0.5-1.0s": {
+          "output_L": {
+            "top_periods": [
+              {
+                "samples": 3706,
+                "delay_ms": 38.604167,
+                "correlation": 0.13043
+              },
+              {
+                "samples": 7413,
+                "delay_ms": 77.21875,
+                "correlation": 0.073407
+              },
+              {
+                "samples": 1297,
+                "delay_ms": 13.510417,
+                "correlation": 0.049589
+              },
+              {
+                "samples": 11120,
+                "delay_ms": 115.833333,
+                "correlation": 0.04086
+              },
+              {
+                "samples": 7658,
+                "delay_ms": 79.770833,
+                "correlation": 0.039784
+              },
+              {
+                "samples": 9208,
+                "delay_ms": 95.916667,
+                "correlation": 0.039773
+              },
+              {
+                "samples": 6819,
+                "delay_ms": 71.03125,
+                "correlation": 0.038817
+              },
+              {
+                "samples": 417,
+                "delay_ms": 4.34375,
+                "correlation": 0.03829
+              }
+            ],
+            "short_secondary": {
+              "samples": 1297,
+              "delay_ms": 13.510417,
+              "correlation": 0.049589
+            },
+            "primary_band_search": {
+              "samples": 3706,
+              "delay_ms": 38.604167,
+              "correlation": 0.13043
+            },
+            "at_3707_samples": 0.129905,
+            "at_3822_samples": 0.001166,
+            "at_2x_3707": 0.057061,
+            "at_2x_3822": 0.005717
+          },
+          "output_R": {
+            "top_periods": [
+              {
+                "samples": 3822,
+                "delay_ms": 39.8125,
+                "correlation": 0.127726
+              },
+              {
+                "samples": 7644,
+                "delay_ms": 79.625,
+                "correlation": 0.066267
+              },
+              {
+                "samples": 1338,
+                "delay_ms": 13.9375,
+                "correlation": 0.05315
+              },
+              {
+                "samples": 11466,
+                "delay_ms": 119.4375,
+                "correlation": 0.043797
+              },
+              {
+                "samples": 853,
+                "delay_ms": 8.885417,
+                "correlation": 0.038941
+              },
+              {
+                "samples": 10217,
+                "delay_ms": 106.427083,
+                "correlation": 0.035576
+              },
+              {
+                "samples": 2676,
+                "delay_ms": 27.875,
+                "correlation": 0.032706
+              },
+              {
+                "samples": 2387,
+                "delay_ms": 24.864583,
+                "correlation": 0.032691
+              }
+            ],
+            "short_secondary": {
+              "samples": 1338,
+              "delay_ms": 13.9375,
+              "correlation": 0.05315
+            },
+            "primary_band_search": {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.127726
+            },
+            "at_3707_samples": -0.000931,
+            "at_3822_samples": 0.127726,
+            "at_2x_3707": 0.015221,
+            "at_2x_3822": 0.066267
+          }
+        },
+        "1.0-1.6s": {
+          "output_L": {
+            "top_periods": [
+              {
+                "samples": 3707,
+                "delay_ms": 38.614583,
+                "correlation": 0.116778
+              },
+              {
+                "samples": 7413,
+                "delay_ms": 77.21875,
+                "correlation": 0.071585
+              },
+              {
+                "samples": 3893,
+                "delay_ms": 40.552083,
+                "correlation": 0.038399
+              },
+              {
+                "samples": 1297,
+                "delay_ms": 13.510417,
+                "correlation": 0.038057
+              },
+              {
+                "samples": 1041,
+                "delay_ms": 10.84375,
+                "correlation": 0.034677
+              },
+              {
+                "samples": 11120,
+                "delay_ms": 115.833333,
+                "correlation": 0.03416
+              },
+              {
+                "samples": 1417,
+                "delay_ms": 14.760417,
+                "correlation": 0.033813
+              },
+              {
+                "samples": 5935,
+                "delay_ms": 61.822917,
+                "correlation": 0.032078
+              }
+            ],
+            "short_secondary": {
+              "samples": 1297,
+              "delay_ms": 13.510417,
+              "correlation": 0.038057
+            },
+            "primary_band_search": {
+              "samples": 3707,
+              "delay_ms": 38.614583,
+              "correlation": 0.116778
+            },
+            "at_3707_samples": 0.116778,
+            "at_3822_samples": -0.003227,
+            "at_2x_3707": 0.062249,
+            "at_2x_3822": -0.009284
+          },
+          "output_R": {
+            "top_periods": [
+              {
+                "samples": 3822,
+                "delay_ms": 39.8125,
+                "correlation": 0.094128
+              },
+              {
+                "samples": 1338,
+                "delay_ms": 13.9375,
+                "correlation": 0.055346
+              },
+              {
+                "samples": 7644,
+                "delay_ms": 79.625,
+                "correlation": 0.051239
+              },
+              {
+                "samples": 8631,
+                "delay_ms": 89.90625,
+                "correlation": 0.041577
+              },
+              {
+                "samples": 5900,
+                "delay_ms": 61.458333,
+                "correlation": 0.035743
+              },
+              {
+                "samples": 8305,
+                "delay_ms": 86.510417,
+                "correlation": 0.035497
+              },
+              {
+                "samples": 2778,
+                "delay_ms": 28.9375,
+                "correlation": 0.035035
+              },
+              {
+                "samples": 509,
+                "delay_ms": 5.302083,
+                "correlation": 0.034995
+              }
+            ],
+            "short_secondary": {
+              "samples": 1338,
+              "delay_ms": 13.9375,
+              "correlation": 0.055346
+            },
+            "primary_band_search": {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.094128
+            },
+            "at_3707_samples": -0.00568,
+            "at_3822_samples": 0.094128,
+            "at_2x_3707": 0.006206,
+            "at_2x_3822": 0.051239
+          }
+        },
+        "0.1-1.6s": {
+          "output_L": {
+            "top_periods": [
+              {
+                "samples": 3707,
+                "delay_ms": 38.614583,
+                "correlation": 0.083785
+              },
+              {
+                "samples": 8578,
+                "delay_ms": 89.354167,
+                "correlation": 0.040574
+              },
+              {
+                "samples": 879,
+                "delay_ms": 9.15625,
+                "correlation": 0.038568
+              },
+              {
+                "samples": 10904,
+                "delay_ms": 113.583333,
+                "correlation": 0.038216
+              },
+              {
+                "samples": 9788,
+                "delay_ms": 101.958333,
+                "correlation": 0.035541
+              },
+              {
+                "samples": 11222,
+                "delay_ms": 116.895833,
+                "correlation": 0.032569
+              },
+              {
+                "samples": 10139,
+                "delay_ms": 105.614583,
+                "correlation": 0.03041
+              },
+              {
+                "samples": 647,
+                "delay_ms": 6.739583,
+                "correlation": -0.030061
+              }
+            ],
+            "short_secondary": {
+              "samples": 1297,
+              "delay_ms": 13.510417,
+              "correlation": 0.026675
+            },
+            "primary_band_search": {
+              "samples": 3707,
+              "delay_ms": 38.614583,
+              "correlation": 0.083785
+            },
+            "at_3707_samples": 0.083785,
+            "at_3822_samples": -0.016636,
+            "at_2x_3707": 0.027324,
+            "at_2x_3822": 0.001047
+          },
+          "output_R": {
+            "top_periods": [
+              {
+                "samples": 3822,
+                "delay_ms": 39.8125,
+                "correlation": 0.096639
+              },
+              {
+                "samples": 7644,
+                "delay_ms": 79.625,
+                "correlation": 0.04629
+              },
+              {
+                "samples": 1338,
+                "delay_ms": 13.9375,
+                "correlation": 0.038771
+              },
+              {
+                "samples": 8709,
+                "delay_ms": 90.71875,
+                "correlation": 0.03846
+              },
+              {
+                "samples": 8273,
+                "delay_ms": 86.177083,
+                "correlation": 0.036632
+              },
+              {
+                "samples": 6789,
+                "delay_ms": 70.71875,
+                "correlation": 0.035866
+              },
+              {
+                "samples": 3107,
+                "delay_ms": 32.364583,
+                "correlation": 0.035329
+              },
+              {
+                "samples": 795,
+                "delay_ms": 8.28125,
+                "correlation": 0.033762
+              }
+            ],
+            "short_secondary": {
+              "samples": 1338,
+              "delay_ms": 13.9375,
+              "correlation": 0.038771
+            },
+            "primary_band_search": {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.096639
+            },
+            "at_3707_samples": -0.006482,
+            "at_3822_samples": 0.096639,
+            "at_2x_3707": -0.002882,
+            "at_2x_3822": 0.04629
+          }
+        }
+      }
+    },
+    "train_B": {
+      "early_onsets": [
+        {
+          "path_index": 0,
+          "threshold_db_relative": -60,
+          "sample": 648,
+          "delay_ms": 6.75
+        },
+        {
+          "path_index": 1,
+          "threshold_db_relative": -60,
+          "sample": 647,
+          "delay_ms": 6.739583
+        },
+        {
+          "path_index": 2,
+          "threshold_db_relative": -60,
+          "sample": 6160,
+          "delay_ms": 64.166667
+        },
+        {
+          "path_index": 3,
+          "threshold_db_relative": -60,
+          "sample": 1951,
+          "delay_ms": 20.322917
+        }
+      ],
+      "windows": {
+        "0.1-0.5s": {
+          "output_L": {
+            "top_periods": [
+              {
+                "samples": 3707,
+                "delay_ms": 38.614583,
+                "correlation": 0.078341
+              },
+              {
+                "samples": 8578,
+                "delay_ms": 89.354167,
+                "correlation": 0.04889
+              },
+              {
+                "samples": 10904,
+                "delay_ms": 113.583333,
+                "correlation": 0.04614
+              },
+              {
+                "samples": 11222,
+                "delay_ms": 116.895833,
+                "correlation": 0.041742
+              },
+              {
+                "samples": 9788,
+                "delay_ms": 101.958333,
+                "correlation": 0.041128
+              },
+              {
+                "samples": 879,
+                "delay_ms": 9.15625,
+                "correlation": 0.039272
+              },
+              {
+                "samples": 350,
+                "delay_ms": 3.645833,
+                "correlation": 0.036052
+              },
+              {
+                "samples": 11277,
+                "delay_ms": 117.46875,
+                "correlation": 0.034061
+              }
+            ],
+            "short_secondary": {
+              "samples": 1445,
+              "delay_ms": 15.052083,
+              "correlation": -0.027935
+            },
+            "primary_band_search": {
+              "samples": 3707,
+              "delay_ms": 38.614583,
+              "correlation": 0.078341
+            },
+            "at_3707_samples": 0.078341,
+            "at_3822_samples": -0.014672,
+            "at_2x_3707": 0.020764,
+            "at_2x_3822": -0.001927
+          },
+          "output_R": {
+            "top_periods": [
+              {
+                "samples": 3822,
+                "delay_ms": 39.8125,
+                "correlation": 0.089771
+              },
+              {
+                "samples": 8709,
+                "delay_ms": 90.71875,
+                "correlation": 0.045542
+              },
+              {
+                "samples": 7644,
+                "delay_ms": 79.625,
+                "correlation": 0.042983
+              },
+              {
+                "samples": 8273,
+                "delay_ms": 86.177083,
+                "correlation": 0.040759
+              },
+              {
+                "samples": 1338,
+                "delay_ms": 13.9375,
+                "correlation": 0.037072
+              },
+              {
+                "samples": 8763,
+                "delay_ms": 91.28125,
+                "correlation": 0.03659
+              },
+              {
+                "samples": 795,
+                "delay_ms": 8.28125,
+                "correlation": 0.035968
+              },
+              {
+                "samples": 7460,
+                "delay_ms": 77.708333,
+                "correlation": 0.035295
+              }
+            ],
+            "short_secondary": {
+              "samples": 1338,
+              "delay_ms": 13.9375,
+              "correlation": 0.037072
+            },
+            "primary_band_search": {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.089771
+            },
+            "at_3707_samples": -0.010058,
+            "at_3822_samples": 0.089771,
+            "at_2x_3707": -0.006042,
+            "at_2x_3822": 0.042983
+          }
+        },
+        "0.5-1.0s": {
+          "output_L": {
+            "top_periods": [
+              {
+                "samples": 3706,
+                "delay_ms": 38.604167,
+                "correlation": 0.130282
+              },
+              {
+                "samples": 7413,
+                "delay_ms": 77.21875,
+                "correlation": 0.073582
+              },
+              {
+                "samples": 1297,
+                "delay_ms": 13.510417,
+                "correlation": 0.049587
+              },
+              {
+                "samples": 11120,
+                "delay_ms": 115.833333,
+                "correlation": 0.040794
+              },
+              {
+                "samples": 7658,
+                "delay_ms": 79.770833,
+                "correlation": 0.039879
+              },
+              {
+                "samples": 9208,
+                "delay_ms": 95.916667,
+                "correlation": 0.03963
+              },
+              {
+                "samples": 6819,
+                "delay_ms": 71.03125,
+                "correlation": 0.038753
+              },
+              {
+                "samples": 417,
+                "delay_ms": 4.34375,
+                "correlation": 0.03827
+              }
+            ],
+            "short_secondary": {
+              "samples": 1297,
+              "delay_ms": 13.510417,
+              "correlation": 0.049587
+            },
+            "primary_band_search": {
+              "samples": 3706,
+              "delay_ms": 38.604167,
+              "correlation": 0.130282
+            },
+            "at_3707_samples": 0.129754,
+            "at_3822_samples": 0.001048,
+            "at_2x_3707": 0.057234,
+            "at_2x_3822": 0.005827
+          },
+          "output_R": {
+            "top_periods": [
+              {
+                "samples": 3822,
+                "delay_ms": 39.8125,
+                "correlation": 0.127615
+              },
+              {
+                "samples": 7644,
+                "delay_ms": 79.625,
+                "correlation": 0.066287
+              },
+              {
+                "samples": 1338,
+                "delay_ms": 13.9375,
+                "correlation": 0.053067
+              },
+              {
+                "samples": 11466,
+                "delay_ms": 119.4375,
+                "correlation": 0.043703
+              },
+              {
+                "samples": 853,
+                "delay_ms": 8.885417,
+                "correlation": 0.038923
+              },
+              {
+                "samples": 10217,
+                "delay_ms": 106.427083,
+                "correlation": 0.035536
+              },
+              {
+                "samples": 2676,
+                "delay_ms": 27.875,
+                "correlation": 0.032735
+              },
+              {
+                "samples": 2387,
+                "delay_ms": 24.864583,
+                "correlation": 0.032731
+              }
+            ],
+            "short_secondary": {
+              "samples": 1338,
+              "delay_ms": 13.9375,
+              "correlation": 0.053067
+            },
+            "primary_band_search": {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.127615
+            },
+            "at_3707_samples": -0.001071,
+            "at_3822_samples": 0.127615,
+            "at_2x_3707": 0.015243,
+            "at_2x_3822": 0.066287
+          }
+        },
+        "1.0-1.6s": {
+          "output_L": {
+            "top_periods": [
+              {
+                "samples": 3707,
+                "delay_ms": 38.614583,
+                "correlation": 0.116779
+              },
+              {
+                "samples": 7413,
+                "delay_ms": 77.21875,
+                "correlation": 0.071587
+              },
+              {
+                "samples": 3893,
+                "delay_ms": 40.552083,
+                "correlation": 0.038409
+              },
+              {
+                "samples": 1297,
+                "delay_ms": 13.510417,
+                "correlation": 0.038059
+              },
+              {
+                "samples": 1041,
+                "delay_ms": 10.84375,
+                "correlation": 0.034674
+              },
+              {
+                "samples": 11120,
+                "delay_ms": 115.833333,
+                "correlation": 0.034161
+              },
+              {
+                "samples": 1417,
+                "delay_ms": 14.760417,
+                "correlation": 0.033814
+              },
+              {
+                "samples": 5935,
+                "delay_ms": 61.822917,
+                "correlation": 0.032067
+              }
+            ],
+            "short_secondary": {
+              "samples": 1297,
+              "delay_ms": 13.510417,
+              "correlation": 0.038059
+            },
+            "primary_band_search": {
+              "samples": 3707,
+              "delay_ms": 38.614583,
+              "correlation": 0.116779
+            },
+            "at_3707_samples": 0.116779,
+            "at_3822_samples": -0.003217,
+            "at_2x_3707": 0.062252,
+            "at_2x_3822": -0.009287
+          },
+          "output_R": {
+            "top_periods": [
+              {
+                "samples": 3822,
+                "delay_ms": 39.8125,
+                "correlation": 0.094127
+              },
+              {
+                "samples": 1338,
+                "delay_ms": 13.9375,
+                "correlation": 0.055358
+              },
+              {
+                "samples": 7644,
+                "delay_ms": 79.625,
+                "correlation": 0.051232
+              },
+              {
+                "samples": 8631,
+                "delay_ms": 89.90625,
+                "correlation": 0.041579
+              },
+              {
+                "samples": 5900,
+                "delay_ms": 61.458333,
+                "correlation": 0.035733
+              },
+              {
+                "samples": 8305,
+                "delay_ms": 86.510417,
+                "correlation": 0.035483
+              },
+              {
+                "samples": 2778,
+                "delay_ms": 28.9375,
+                "correlation": 0.035027
+              },
+              {
+                "samples": 509,
+                "delay_ms": 5.302083,
+                "correlation": 0.034988
+              }
+            ],
+            "short_secondary": {
+              "samples": 1338,
+              "delay_ms": 13.9375,
+              "correlation": 0.055358
+            },
+            "primary_band_search": {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.094127
+            },
+            "at_3707_samples": -0.005689,
+            "at_3822_samples": 0.094127,
+            "at_2x_3707": 0.006215,
+            "at_2x_3822": 0.051232
+          }
+        },
+        "0.1-1.6s": {
+          "output_L": {
+            "top_periods": [
+              {
+                "samples": 3707,
+                "delay_ms": 38.614583,
+                "correlation": 0.085065
+              },
+              {
+                "samples": 8578,
+                "delay_ms": 89.354167,
+                "correlation": 0.042805
+              },
+              {
+                "samples": 10904,
+                "delay_ms": 113.583333,
+                "correlation": 0.040764
+              },
+              {
+                "samples": 879,
+                "delay_ms": 9.15625,
+                "correlation": 0.038132
+              },
+              {
+                "samples": 9788,
+                "delay_ms": 101.958333,
+                "correlation": 0.035847
+              },
+              {
+                "samples": 11222,
+                "delay_ms": 116.895833,
+                "correlation": 0.035233
+              },
+              {
+                "samples": 350,
+                "delay_ms": 3.645833,
+                "correlation": 0.034487
+              },
+              {
+                "samples": 11277,
+                "delay_ms": 117.46875,
+                "correlation": 0.031509
+              }
+            ],
+            "short_secondary": {
+              "samples": 1297,
+              "delay_ms": 13.510417,
+              "correlation": 0.025867
+            },
+            "primary_band_search": {
+              "samples": 3707,
+              "delay_ms": 38.614583,
+              "correlation": 0.085065
+            },
+            "at_3707_samples": 0.085065,
+            "at_3822_samples": -0.012804,
+            "at_2x_3707": 0.02586,
+            "at_2x_3822": -0.000293
+          },
+          "output_R": {
+            "top_periods": [
+              {
+                "samples": 3822,
+                "delay_ms": 39.8125,
+                "correlation": 0.095062
+              },
+              {
+                "samples": 7644,
+                "delay_ms": 79.625,
+                "correlation": 0.047384
+              },
+              {
+                "samples": 8709,
+                "delay_ms": 90.71875,
+                "correlation": 0.040283
+              },
+              {
+                "samples": 1338,
+                "delay_ms": 13.9375,
+                "correlation": 0.038955
+              },
+              {
+                "samples": 8273,
+                "delay_ms": 86.177083,
+                "correlation": 0.037426
+              },
+              {
+                "samples": 3107,
+                "delay_ms": 32.364583,
+                "correlation": 0.03526
+              },
+              {
+                "samples": 8763,
+                "delay_ms": 91.28125,
+                "correlation": 0.035143
+              },
+              {
+                "samples": 795,
+                "delay_ms": 8.28125,
+                "correlation": 0.034169
+              }
+            ],
+            "short_secondary": {
+              "samples": 1338,
+              "delay_ms": 13.9375,
+              "correlation": 0.038955
+            },
+            "primary_band_search": {
+              "samples": 3822,
+              "delay_ms": 39.8125,
+              "correlation": 0.095062
+            },
+            "at_3707_samples": -0.007311,
+            "at_3822_samples": 0.095062,
+            "at_2x_3707": -0.002748,
+            "at_2x_3822": 0.047384
+          }
+        }
+      }
+    }
+  },
+  "frequency_confirmation": {
+    "training_mean": {
+      "80-250Hz": {
+        "output_L": {
+          "expected_samples": 3707,
+          "expected_delay_ms": 38.614583,
+          "best_within_plus_minus_8_samples": {
+            "samples": 3699,
+            "delay_ms": 38.53125,
+            "correlation": 0.041626
+          }
+        },
+        "output_R": {
+          "expected_samples": 3822,
+          "expected_delay_ms": 39.8125,
+          "best_within_plus_minus_8_samples": {
+            "samples": 3830,
+            "delay_ms": 39.895833,
+            "correlation": 0.077133
+          }
+        }
+      },
+      "250-1000Hz": {
+        "output_L": {
+          "expected_samples": 3707,
+          "expected_delay_ms": 38.614583,
+          "best_within_plus_minus_8_samples": {
+            "samples": 3715,
+            "delay_ms": 38.697917,
+            "correlation": 0.103401
+          }
+        },
+        "output_R": {
+          "expected_samples": 3822,
+          "expected_delay_ms": 39.8125,
+          "best_within_plus_minus_8_samples": {
+            "samples": 3818,
+            "delay_ms": 39.770833,
+            "correlation": 0.124916
+          }
+        }
+      },
+      "1000-4000Hz": {
+        "output_L": {
+          "expected_samples": 3707,
+          "expected_delay_ms": 38.614583,
+          "best_within_plus_minus_8_samples": {
+            "samples": 3707,
+            "delay_ms": 38.614583,
+            "correlation": 0.089233
+          }
+        },
+        "output_R": {
+          "expected_samples": 3822,
+          "expected_delay_ms": 39.8125,
+          "best_within_plus_minus_8_samples": {
+            "samples": 3822,
+            "delay_ms": 39.8125,
+            "correlation": 0.144294
+          }
+        }
+      },
+      "4000-16000Hz": {
+        "output_L": {
+          "expected_samples": 3707,
+          "expected_delay_ms": 38.614583,
+          "best_within_plus_minus_8_samples": {
+            "samples": 3707,
+            "delay_ms": 38.614583,
+            "correlation": 0.107865
+          }
+        },
+        "output_R": {
+          "expected_samples": 3822,
+          "expected_delay_ms": 39.8125,
+          "best_within_plus_minus_8_samples": {
+            "samples": 3822,
+            "delay_ms": 39.8125,
+            "correlation": 0.144108
+          }
+        }
+      },
+      "16000-30000Hz": {
+        "output_L": {
+          "expected_samples": 3707,
+          "expected_delay_ms": 38.614583,
+          "best_within_plus_minus_8_samples": {
+            "samples": 3707,
+            "delay_ms": 38.614583,
+            "correlation": 0.09749
+          }
+        },
+        "output_R": {
+          "expected_samples": 3822,
+          "expected_delay_ms": 39.8125,
+          "best_within_plus_minus_8_samples": {
+            "samples": 3822,
+            "delay_ms": 39.8125,
+            "correlation": 0.146025
+          }
+        }
+      }
+    },
+    "holdout_C": {
+      "80-250Hz": {
+        "output_L": {
+          "expected_samples": 3707,
+          "expected_delay_ms": 38.614583,
+          "best_within_plus_minus_8_samples": {
+            "samples": 3699,
+            "delay_ms": 38.53125,
+            "correlation": 0.020118
+          }
+        },
+        "output_R": {
+          "expected_samples": 3822,
+          "expected_delay_ms": 39.8125,
+          "best_within_plus_minus_8_samples": {
+            "samples": 3830,
+            "delay_ms": 39.895833,
+            "correlation": 0.059852
+          }
+        }
+      },
+      "250-1000Hz": {
+        "output_L": {
+          "expected_samples": 3707,
+          "expected_delay_ms": 38.614583,
+          "best_within_plus_minus_8_samples": {
+            "samples": 3715,
+            "delay_ms": 38.697917,
+            "correlation": 0.103388
+          }
+        },
+        "output_R": {
+          "expected_samples": 3822,
+          "expected_delay_ms": 39.8125,
+          "best_within_plus_minus_8_samples": {
+            "samples": 3818,
+            "delay_ms": 39.770833,
+            "correlation": 0.124901
+          }
+        }
+      },
+      "1000-4000Hz": {
+        "output_L": {
+          "expected_samples": 3707,
+          "expected_delay_ms": 38.614583,
+          "best_within_plus_minus_8_samples": {
+            "samples": 3707,
+            "delay_ms": 38.614583,
+            "correlation": 0.089239
+          }
+        },
+        "output_R": {
+          "expected_samples": 3822,
+          "expected_delay_ms": 39.8125,
+          "best_within_plus_minus_8_samples": {
+            "samples": 3822,
+            "delay_ms": 39.8125,
+            "correlation": 0.144307
+          }
+        }
+      },
+      "4000-16000Hz": {
+        "output_L": {
+          "expected_samples": 3707,
+          "expected_delay_ms": 38.614583,
+          "best_within_plus_minus_8_samples": {
+            "samples": 3707,
+            "delay_ms": 38.614583,
+            "correlation": 0.107869
+          }
+        },
+        "output_R": {
+          "expected_samples": 3822,
+          "expected_delay_ms": 39.8125,
+          "best_within_plus_minus_8_samples": {
+            "samples": 3822,
+            "delay_ms": 39.8125,
+            "correlation": 0.144102
+          }
+        }
+      },
+      "16000-30000Hz": {
+        "output_L": {
+          "expected_samples": 3707,
+          "expected_delay_ms": 38.614583,
+          "best_within_plus_minus_8_samples": {
+            "samples": 3707,
+            "delay_ms": 38.614583,
+            "correlation": 0.09749
+          }
+        },
+        "output_R": {
+          "expected_samples": 3822,
+          "expected_delay_ms": 39.8125,
+          "best_within_plus_minus_8_samples": {
+            "samples": 3822,
+            "delay_ms": 39.8125,
+            "correlation": 0.146042
+          }
+        }
+      }
+    }
+  },
+  "interpretation": {
+    "status": "empirical repeat-period hypotheses, not a unique internal topology identification",
+    "limitations": [
+      "A transfer response can be realized by multiple FDN and diffuser topologies.",
+      "Autocorrelation period is not proof of a single physical delay line.",
+      "Low-frequency estimates are less stable because the captured tail has less usable energy there."
+    ]
+  },
+  "pathwise_recurrence": {
+    "holdout_C": [
+      {
+        "path": "input_L_to_output_L",
+        "expected_output_period_samples": 3707,
+        "best_within_plus_minus_8_samples": {
+          "samples": 3707,
+          "delay_ms": 38.614583,
+          "correlation": 0.129033
+        }
+      },
+      {
+        "path": "input_L_to_output_R",
+        "expected_output_period_samples": 3822,
+        "best_within_plus_minus_8_samples": {
+          "samples": 3822,
+          "delay_ms": 39.8125,
+          "correlation": 0.073463
+        }
+      },
+      {
+        "path": "input_R_to_output_L",
+        "expected_output_period_samples": 3707,
+        "best_within_plus_minus_8_samples": {
+          "samples": 3707,
+          "delay_ms": 38.614583,
+          "correlation": 0.042005
+        }
+      },
+      {
+        "path": "input_R_to_output_R",
+        "expected_output_period_samples": 3822,
+        "best_within_plus_minus_8_samples": {
+          "samples": 3822,
+          "delay_ms": 39.8125,
+          "correlation": 0.113509
+        }
+      }
+    ],
+    "train_A": [
+      {
+        "path": "input_L_to_output_L",
+        "expected_output_period_samples": 3707,
+        "best_within_plus_minus_8_samples": {
+          "samples": 3707,
+          "delay_ms": 38.614583,
+          "correlation": 0.124039
+        }
+      },
+      {
+        "path": "input_L_to_output_R",
+        "expected_output_period_samples": 3822,
+        "best_within_plus_minus_8_samples": {
+          "samples": 3822,
+          "delay_ms": 39.8125,
+          "correlation": 0.073749
+        }
+      },
+      {
+        "path": "input_R_to_output_L",
+        "expected_output_period_samples": 3707,
+        "best_within_plus_minus_8_samples": {
+          "samples": 3707,
+          "delay_ms": 38.614583,
+          "correlation": 0.042963
+        }
+      },
+      {
+        "path": "input_R_to_output_R",
+        "expected_output_period_samples": 3822,
+        "best_within_plus_minus_8_samples": {
+          "samples": 3822,
+          "delay_ms": 39.8125,
+          "correlation": 0.116972
+        }
+      }
+    ],
+    "train_B": [
+      {
+        "path": "input_L_to_output_L",
+        "expected_output_period_samples": 3707,
+        "best_within_plus_minus_8_samples": {
+          "samples": 3707,
+          "delay_ms": 38.614583,
+          "correlation": 0.126446
+        }
+      },
+      {
+        "path": "input_L_to_output_R",
+        "expected_output_period_samples": 3822,
+        "best_within_plus_minus_8_samples": {
+          "samples": 3822,
+          "delay_ms": 39.8125,
+          "correlation": 0.072339
+        }
+      },
+      {
+        "path": "input_R_to_output_L",
+        "expected_output_period_samples": 3707,
+        "best_within_plus_minus_8_samples": {
+          "samples": 3707,
+          "delay_ms": 38.614583,
+          "correlation": 0.042878
+        }
+      },
+      {
+        "path": "input_R_to_output_R",
+        "expected_output_period_samples": 3822,
+        "best_within_plus_minus_8_samples": {
+          "samples": 3822,
+          "delay_ms": 39.8125,
+          "correlation": 0.115357
+        }
+      }
+    ]
+  },
+  "summary": {
+    "output_L": {
+      "candidate_period_samples_at_96k": 3707,
+      "candidate_period_ms": 38.614583,
+      "correlation_0p1_to_1p6s_by_capture": [
+        0.085883,
+        0.083785,
+        0.085065
+      ]
+    },
+    "output_R": {
+      "candidate_period_samples_at_96k": 3822,
+      "candidate_period_ms": 39.8125,
+      "correlation_0p1_to_1p6s_by_capture": [
+        0.094661,
+        0.096639,
+        0.095062
+      ]
+    },
+    "interpretation": "The strongest broadband repeat periods are output-channel-specific: 3707 samples for the L output pair and 3822 for the R output pair. The approximately doubled periods are weaker secondary peaks."
+  }
+}

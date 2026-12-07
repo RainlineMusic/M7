@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+*.so
+*.wav
+*.npz
+architecture-search/*-checkpoint.json
+architecture-search/*-leaders.npz
+architecture-search/*-generations/
+architecture-search/*-evolution.log
+architecture-search/native-v*-ir-*.npz

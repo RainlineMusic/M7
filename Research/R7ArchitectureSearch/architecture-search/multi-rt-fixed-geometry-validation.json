@@ -1,0 +1,326 @@
+{
+  "sample_rate_hz": 96000,
+  "frames": 201600,
+  "candidate_id": 9140733,
+  "candidate_family": "V4 fixed delay geometry; originally selected against RT2, Size12, Diffusion5, Density5",
+  "alignment_and_gain": "Fixed capture origin and transfer reconstruction; no timing or gain fitting",
+  "variants": {
+    "unchanged": "Same V4 candidate coefficients at every target setting",
+    "linear_rt_mapping": "Same candidate geometry and all coefficients except per-network T60 scaled by target RT / 2; no additional stability correction",
+    "stable_rt_mapping": "Same linear T60 mapping, with per-line feedback multipliers reduced only as needed to keep every loop coefficient below 0.999"
+  },
+  "conditions": {
+    "rt_0p2": {
+      "rt_control_seconds": 0.2,
+      "unchanged": {
+        "relative_rms_residual_db": 10.92216657366,
+        "absolute_rms_residual_dbfs": -61.06002248338247,
+        "relative_peak_residual_db": 3.539040544719309,
+        "absolute_peak_residual_dbfs": -37.21807954264588,
+        "target_peak_dbfs": -40.757120087365195
+      },
+      "linear_rt_mapping": {
+        "relative_rms_residual_db": 7.420714733061727,
+        "absolute_rms_residual_dbfs": -64.56147432398075,
+        "relative_peak_residual_db": 3.5050178016653053,
+        "absolute_peak_residual_dbfs": -37.25210228569989,
+        "target_peak_dbfs": -40.757120087365195
+      },
+      "linear_rt_mapping_status": "ok",
+      "stable_rt_mapping": {
+        "relative_rms_residual_db": 7.420714733061727,
+        "absolute_rms_residual_dbfs": -64.56147432398075,
+        "relative_peak_residual_db": 3.5050178016653053,
+        "absolute_peak_residual_dbfs": -37.25210228569989,
+        "target_peak_dbfs": -40.757120087365195
+      },
+      "feedback_lines_clipped_for_stability": 0,
+      "target_recurrence": {
+        "output_L": {
+          "measured_period_samples": 1618,
+          "best_period_within_plus_minus_200_samples": 1618,
+          "period_error_samples": 0,
+          "correlation_at_best_period": 0.3061629050510727
+        },
+        "output_R": {
+          "measured_period_samples": 1734,
+          "best_period_within_plus_minus_200_samples": 1734,
+          "period_error_samples": 0,
+          "correlation_at_best_period": 0.28802077392834435
+        }
+      },
+      "unchanged_recurrence": {
+        "output_L": {
+          "measured_period_samples": 1618,
+          "best_period_within_plus_minus_200_samples": 1586,
+          "period_error_samples": -32,
+          "correlation_at_best_period": 0.017844303543386748
+        },
+        "output_R": {
+          "measured_period_samples": 1734,
+          "best_period_within_plus_minus_200_samples": 1923,
+          "period_error_samples": 189,
+          "correlation_at_best_period": 0.02161909383202455
+        }
+      },
+      "stable_rt_mapping_recurrence": {
+        "output_L": {
+          "measured_period_samples": 1618,
+          "best_period_within_plus_minus_200_samples": 1737,
+          "period_error_samples": 119,
+          "correlation_at_best_period": 0.04509048993414093
+        },
+        "output_R": {
+          "measured_period_samples": 1734,
+          "best_period_within_plus_minus_200_samples": 1876,
+          "period_error_samples": 142,
+          "correlation_at_best_period": -0.03573092660760096
+        }
+      },
+      "linear_rt_mapping_recurrence": {
+        "output_L": {
+          "measured_period_samples": 1618,
+          "best_period_within_plus_minus_200_samples": 1737,
+          "period_error_samples": 119,
+          "correlation_at_best_period": 0.04509048993414093
+        },
+        "output_R": {
+          "measured_period_samples": 1734,
+          "best_period_within_plus_minus_200_samples": 1876,
+          "period_error_samples": 142,
+          "correlation_at_best_period": -0.03573092660760096
+        }
+      }
+    },
+    "rt_0p5": {
+      "rt_control_seconds": 0.5,
+      "unchanged": {
+        "relative_rms_residual_db": 8.556633520688825,
+        "absolute_rms_residual_dbfs": -60.78406443716591,
+        "relative_peak_residual_db": 4.611808340210876,
+        "absolute_peak_residual_dbfs": -37.20439305401807,
+        "target_peak_dbfs": -41.81620139422894
+      },
+      "linear_rt_mapping": {
+        "relative_rms_residual_db": 6.594734082073104,
+        "absolute_rms_residual_dbfs": -62.74596387578163,
+        "relative_peak_residual_db": 3.8237917486882145,
+        "absolute_peak_residual_dbfs": -37.99240964554073,
+        "target_peak_dbfs": -41.81620139422894
+      },
+      "linear_rt_mapping_status": "ok",
+      "stable_rt_mapping": {
+        "relative_rms_residual_db": 6.594734082073104,
+        "absolute_rms_residual_dbfs": -62.74596387578163,
+        "relative_peak_residual_db": 3.8237917486882145,
+        "absolute_peak_residual_dbfs": -37.99240964554073,
+        "target_peak_dbfs": -41.81620139422894
+      },
+      "feedback_lines_clipped_for_stability": 0,
+      "target_recurrence": {
+        "output_L": {
+          "measured_period_samples": 1968,
+          "best_period_within_plus_minus_200_samples": 1967,
+          "period_error_samples": -1,
+          "correlation_at_best_period": 0.2279944635967929
+        },
+        "output_R": {
+          "measured_period_samples": 2082,
+          "best_period_within_plus_minus_200_samples": 2082,
+          "period_error_samples": 0,
+          "correlation_at_best_period": 0.3349363126428525
+        }
+      },
+      "unchanged_recurrence": {
+        "output_L": {
+          "measured_period_samples": 1968,
+          "best_period_within_plus_minus_200_samples": 2002,
+          "period_error_samples": 34,
+          "correlation_at_best_period": 0.024762799766108276
+        },
+        "output_R": {
+          "measured_period_samples": 2082,
+          "best_period_within_plus_minus_200_samples": 2246,
+          "period_error_samples": 164,
+          "correlation_at_best_period": 0.08847469047111446
+        }
+      },
+      "stable_rt_mapping_recurrence": {
+        "output_L": {
+          "measured_period_samples": 1968,
+          "best_period_within_plus_minus_200_samples": 2002,
+          "period_error_samples": 34,
+          "correlation_at_best_period": 0.041040913335696295
+        },
+        "output_R": {
+          "measured_period_samples": 2082,
+          "best_period_within_plus_minus_200_samples": 2246,
+          "period_error_samples": 164,
+          "correlation_at_best_period": 0.10880667908495323
+        }
+      },
+      "linear_rt_mapping_recurrence": {
+        "output_L": {
+          "measured_period_samples": 1968,
+          "best_period_within_plus_minus_200_samples": 2002,
+          "period_error_samples": 34,
+          "correlation_at_best_period": 0.041040913335696295
+        },
+        "output_R": {
+          "measured_period_samples": 2082,
+          "best_period_within_plus_minus_200_samples": 2246,
+          "period_error_samples": 164,
+          "correlation_at_best_period": 0.10880667908495323
+        }
+      }
+    },
+    "rt_2": {
+      "rt_control_seconds": 2.0,
+      "unchanged": {
+        "relative_rms_residual_db": 4.393934735103058,
+        "absolute_rms_residual_dbfs": -59.445950618336596,
+        "relative_peak_residual_db": 5.182633728058703,
+        "absolute_peak_residual_dbfs": -35.83023352239625,
+        "target_peak_dbfs": -41.01286725045496
+      },
+      "linear_rt_mapping": {
+        "relative_rms_residual_db": 4.393934735103058,
+        "absolute_rms_residual_dbfs": -59.445950618336596,
+        "relative_peak_residual_db": 5.182633728058703,
+        "absolute_peak_residual_dbfs": -35.83023352239625,
+        "target_peak_dbfs": -41.01286725045496
+      },
+      "linear_rt_mapping_status": "ok",
+      "stable_rt_mapping": {
+        "relative_rms_residual_db": 4.393934735103058,
+        "absolute_rms_residual_dbfs": -59.445950618336596,
+        "relative_peak_residual_db": 5.182633728058703,
+        "absolute_peak_residual_dbfs": -35.83023352239625,
+        "target_peak_dbfs": -41.01286725045496
+      },
+      "feedback_lines_clipped_for_stability": 0,
+      "target_recurrence": {
+        "output_L": {
+          "measured_period_samples": 3706,
+          "best_period_within_plus_minus_200_samples": 3707,
+          "period_error_samples": 1,
+          "correlation_at_best_period": 0.08460688815090821
+        },
+        "output_R": {
+          "measured_period_samples": 3822,
+          "best_period_within_plus_minus_200_samples": 3822,
+          "period_error_samples": 0,
+          "correlation_at_best_period": 0.09562451973311595
+        }
+      },
+      "unchanged_recurrence": {
+        "output_L": {
+          "measured_period_samples": 3706,
+          "best_period_within_plus_minus_200_samples": 3683,
+          "period_error_samples": -23,
+          "correlation_at_best_period": 0.0448751442740598
+        },
+        "output_R": {
+          "measured_period_samples": 3822,
+          "best_period_within_plus_minus_200_samples": 3683,
+          "period_error_samples": -139,
+          "correlation_at_best_period": 0.06725902155091645
+        }
+      },
+      "stable_rt_mapping_recurrence": {
+        "output_L": {
+          "measured_period_samples": 3706,
+          "best_period_within_plus_minus_200_samples": 3683,
+          "period_error_samples": -23,
+          "correlation_at_best_period": 0.0448751442740598
+        },
+        "output_R": {
+          "measured_period_samples": 3822,
+          "best_period_within_plus_minus_200_samples": 3683,
+          "period_error_samples": -139,
+          "correlation_at_best_period": 0.06725902155091645
+        }
+      },
+      "linear_rt_mapping_recurrence": {
+        "output_L": {
+          "measured_period_samples": 3706,
+          "best_period_within_plus_minus_200_samples": 3683,
+          "period_error_samples": -23,
+          "correlation_at_best_period": 0.0448751442740598
+        },
+        "output_R": {
+          "measured_period_samples": 3822,
+          "best_period_within_plus_minus_200_samples": 3683,
+          "period_error_samples": -139,
+          "correlation_at_best_period": 0.06725902155091645
+        }
+      }
+    },
+    "rt_8": {
+      "rt_control_seconds": 8.0,
+      "unchanged": {
+        "relative_rms_residual_db": 2.4874151649377185,
+        "absolute_rms_residual_dbfs": -57.82955316393401,
+        "relative_peak_residual_db": 5.011947473061853,
+        "absolute_peak_residual_dbfs": -37.3789553580382,
+        "target_peak_dbfs": -42.39090283110005
+      },
+      "linear_rt_mapping": null,
+      "linear_rt_mapping_status": "V4 render failed: 2",
+      "stable_rt_mapping": {
+        "relative_rms_residual_db": 3.0000632890881263,
+        "absolute_rms_residual_dbfs": -57.3169050397836,
+        "relative_peak_residual_db": 5.225743149878928,
+        "absolute_peak_residual_dbfs": -37.16515968122112,
+        "target_peak_dbfs": -42.39090283110005
+      },
+      "feedback_lines_clipped_for_stability": 2,
+      "target_recurrence": {
+        "output_L": {
+          "measured_period_samples": 4854,
+          "best_period_within_plus_minus_200_samples": 4854,
+          "period_error_samples": 0,
+          "correlation_at_best_period": 0.014013500958992741
+        },
+        "output_R": {
+          "measured_period_samples": 4968,
+          "best_period_within_plus_minus_200_samples": 4968,
+          "period_error_samples": 0,
+          "correlation_at_best_period": 0.014801529109604547
+        }
+      },
+      "unchanged_recurrence": {
+        "output_L": {
+          "measured_period_samples": 4854,
+          "best_period_within_plus_minus_200_samples": 4889,
+          "period_error_samples": 35,
+          "correlation_at_best_period": 0.020945103599724357
+        },
+        "output_R": {
+          "measured_period_samples": 4968,
+          "best_period_within_plus_minus_200_samples": 4990,
+          "period_error_samples": 22,
+          "correlation_at_best_period": -0.024744080027541533
+        }
+      },
+      "stable_rt_mapping_recurrence": {
+        "output_L": {
+          "measured_period_samples": 4854,
+          "best_period_within_plus_minus_200_samples": 4864,
+          "period_error_samples": 10,
+          "correlation_at_best_period": -0.018389179921303043
+        },
+        "output_R": {
+          "measured_period_samples": 4968,
+          "best_period_within_plus_minus_200_samples": 4990,
+          "period_error_samples": 22,
+          "correlation_at_best_period": -0.020504564804422715
+        }
+      }
+    }
+  },
+  "interpretation": [
+    "This is an extrapolation check, not an additional search generation.",
+    "A changed dominant autocorrelation peak does not by itself prove a changed physical delay; feedback gain changes can change which fixed-delay recurrence dominates."
+  ]
+}
