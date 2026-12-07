@@ -20,6 +20,7 @@ R7Processor::R7Processor():AudioProcessor(BusesProperties().withInput("Input",ju
  state(*this,nullptr,"R7State",makeLayout()){
  for(int i=0;i<r7::Count;++i)param[i]=state.getRawParameterValue(r7::descriptors[i].id);
  for(size_t i=0;i<r7::banks.size();++i)rememberedPrograms[i].store(r7::banks[i].first);
+ loadProgram(r7::labPrograms + 10);
  inGain=state.getRawParameterValue("input");wet=state.getRawParameterValue("wet");power=state.getRawParameterValue("power");motion=state.getRawParameterValue("motion");
 }
 R7Processor::~R7Processor(){releaseResources();}

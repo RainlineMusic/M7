@@ -50,7 +50,20 @@ ledOff=material('LED recessed ruby lens',(.16,.004,.006),.1,.23,.2)
 import sys
 sys.path.insert(0,str(ROOT))
 from theme_materials import apply_theme
-apply_theme(panel,end,case,lid)
+if os.getenv('R7_THEME')=='light':
+    for mat in (panel,end,case,lid):
+        p=mat.node_tree.nodes.get('Principled BSDF')
+        for sock in ('Base Color','Metallic','Roughness'):
+            for link in list(p.inputs[sock].links):mat.node_tree.links.remove(link)
+        p.inputs['Base Color'].default_value=(.68,.67,.63,1)
+        p.inputs['Metallic'].default_value=.12
+        p.inputs['Roughness'].default_value=.53
+    for mat in (silver,silverSide,buttons):
+        p=mat.node_tree.nodes.get('Principled BSDF')
+        for link in list(p.inputs['Base Color'].links):mat.node_tree.links.remove(link)
+        p.inputs['Base Color'].default_value=(.12,.125,.13,1)
+else:
+    apply_theme(panel,end,case,lid)
 def finish(o,mat,bev=0,segments=4,smooth=True):
     o.data.materials.append(mat)
     if bev:

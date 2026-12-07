@@ -6,7 +6,7 @@
 
 namespace {
 constexpr const char* displayNames[]={"Dim","1","2","3","Bright"};
-constexpr const char* themeNames[]={"Classic","Street Art","J-Art","Freak Orange","Cold Mint"};
+constexpr const char* themeNames[]={"Classic","Light","Freak Orange","Cold Mint"};
 juce::PropertiesFile& themeSettings(){
  static auto settings=[] { juce::PropertiesFile::Options o;
   o.applicationName="R7 Verb"; o.folderName="Rainline Music";
@@ -15,7 +15,15 @@ juce::PropertiesFile& themeSettings(){
  }();
  return *settings;
 }
-int selectedTheme(){return juce::jlimit(0,4,themeSettings().getIntValue("theme",0));}
+int selectedTheme(){
+ auto& settings=themeSettings();
+ if(settings.getIntValue("themeVersion",0)<2){
+  const int old=settings.getIntValue("theme",0);
+  settings.setValue("theme",old==3?2:old==4?3:0);
+  settings.setValue("themeVersion",2);settings.saveIfNeeded();
+ }
+ return juce::jlimit(0,3,settings.getIntValue("theme",0));
+}
 float displayIntensity(int n){constexpr float levels[]={.20f,.38f,.62f,.96f,1.f};return levels[juce::jlimit(0,4,n)];}
 juce::Colour displayInk(int level){return (level==4?juce::Colour(0xffff9a76):juce::Colour(0xffff6248)).withMultipliedBrightness(displayIntensity(level));}
 void dotText(juce::Graphics& g,const juce::String& text,juce::Rectangle<float> box,juce::Colour ink,float maxHeight=15.f){
@@ -116,9 +124,8 @@ public:
             label->setFont(panelFont(13.f));
             label->setColour(juce::Label::textColourId,juce::Colour(0xffa6a6a6));
         }
-        for(auto* c:{static_cast<juce::Component*>(&heading),static_cast<juce::Component*>(&description),
-                      static_cast<juce::Component*>(&bankHeading),static_cast<juce::Component*>(&presetHeading),
-                      static_cast<juce::Component*>(&close),static_cast<juce::Component*>(&bankList),static_cast<juce::Component*>(&presetList)})
+        for(auto* c:{static_cast<juce::Component*>(&bankHeading),static_cast<juce::Component*>(&presetHeading),
+                      static_cast<juce::Component*>(&bankList),static_cast<juce::Component*>(&presetList)})
             addAndMakeVisible(c);
         close.setMouseClickGrabsKeyboardFocus(false);close.setLookAndFeel(&look);close.setColour(juce::TextButton::buttonColourId,juce::Colour(0xff363636));
         close.onClick=[this]{if(auto* box=findParentComponentOfClass<juce::CallOutBox>())box->dismiss();};
@@ -153,8 +160,7 @@ public:
     void paint(juce::Graphics& g) override {g.fillAll(juce::Colour(panel));if(enclosure.isValid())g.drawImage(enclosure,getLocalBounds().toFloat());}
     void resized() override {
         auto area=getLocalBounds().reduced(19,15);
-        auto top=area.removeFromTop(32);close.setBounds(top.removeFromRight(68).reduced(0,2));heading.setBounds(top);
-        description.setBounds(area.removeFromTop(23));area.removeFromTop(9);
+
         auto left=area.removeFromLeft(juce::jlimit(120,175,area.getWidth()/3));area.removeFromLeft(10);
         bankHeading.setBounds(left.removeFromTop(22));presetHeading.setBounds(area.removeFromTop(22));
         bankList.setBounds(left);presetList.setBounds(area);
@@ -172,7 +178,7 @@ void PanelControl::paint(juce::Graphics&g){
 void PanelControl::mouseDown(const juce::MouseEvent&){down=true;last=0;dragged=false;repaint();}
 void PanelControl::mouseDoubleClick(const juce::MouseEvent&){if((getComponentID()=="input"||getComponentID()=="mix")&&press)press();}
 void PanelControl::mouseDrag(const juce::MouseEvent& e){
- if(!step)return;int pos=(e.getDistanceFromDragStartX()-e.getDistanceFromDragStartY())/4;int delta=pos-last;
+ if(!step)return;int pos=(e.getDistanceFromDragStartX()-e.getDistanceFromDragStartY())/(dragPixels?dragPixels():4);int delta=pos-last;
  if(delta){step(delta);last=pos;dragged=true;}
 }
 void PanelControl::mouseUp(const juce::MouseEvent&e){if(down&&!dragged&&!step&&getLocalBounds().contains(e.getPosition())&&press)press();down=false;repaint();}
@@ -185,6 +191,8 @@ bool PanelControl::keyPressed(const juce::KeyPress& k){
 R7Editor::R7Editor(R7Processor& proc):AudioProcessorEditor(proc),p(proc){
  applyTheme(selectedTheme());
  if(auto xml=juce::XmlDocument::parse(juce::String::fromUTF8(R7Artwork::silkscreen_svg,R7Artwork::silkscreen_svgSize)))labels=juce::Drawable::createFromSVG(*xml);
+ auto lightSvg=juce::String::fromUTF8(R7Artwork::silkscreen_svg,R7Artwork::silkscreen_svgSize).replace("#d9d9d4","#343538").replace("#dadbd6","#343538");
+ if(auto xml=juce::XmlDocument::parse(lightSvg))lightLabels=juce::Drawable::createFromSVG(*xml);
  browsedProgram=lastObservedProgram=p.getCurrentProgram();
  setOpaque(true);setResizable(true,true);setResizeLimits(980,112,1960,225);
  if(auto* c=getConstrainer())c->setFixedAspectRatio(1960./225.);
@@ -199,10 +207,10 @@ R7Editor::R7Editor(R7Processor& proc):AudioProcessorEditor(proc),p(proc){
  setSize(1470,169);startTimerHz(25);
 }
 void R7Editor::applyTheme(int index){
- index=juce::jlimit(0,4,index);
+ index=juce::jlimit(0,3,index);
  if(index==theme)return;
- const char* data[]={R7Artwork::hardware_jpg,R7Artwork::hardware_street_art_jpg,R7Artwork::hardware_j_art_jpg,R7Artwork::hardware_freak_orange_jpg,R7Artwork::hardware_cold_mint_jpg};
- const int sizes[]={R7Artwork::hardware_jpgSize,R7Artwork::hardware_street_art_jpgSize,R7Artwork::hardware_j_art_jpgSize,R7Artwork::hardware_freak_orange_jpgSize,R7Artwork::hardware_cold_mint_jpgSize};
+ const char* data[]={R7Artwork::hardware_jpg,R7Artwork::hardware_light_jpg,R7Artwork::hardware_freak_orange_jpg,R7Artwork::hardware_cold_mint_jpg};
+ const int sizes[]={R7Artwork::hardware_jpgSize,R7Artwork::hardware_light_jpgSize,R7Artwork::hardware_freak_orange_jpgSize,R7Artwork::hardware_cold_mint_jpgSize};
  auto next=juce::ImageCache::getFromMemory(data[index],sizes[index]);
  if(next.isValid()){plate=std::move(next);theme=index;repaint();}
 }
@@ -215,6 +223,7 @@ void R7Editor::control(const char* name,float x,float y,float w,float h,bool rot
   else turn(n);repaint();};
  auto zone=std::make_unique<PanelControl>(id,[this,id]{action(id);},std::move(fn));
  zone->setComponentID(id);
+ if(id=="encoder")zone->dragPixels=[this]{return mode==Mode::system&&system==4?35:4;};
  if(id=="display"){zone->setTitle("Preset browser");zone->setTooltip("Open preset browser");}
  else if(id=="prev")zone->setTooltip("Previous bank / parameter");
  else if(id=="next")zone->setTooltip("Next bank / parameter");
@@ -231,7 +240,7 @@ void R7Editor::resized(){
 void R7Editor::paint(juce::Graphics& g){
  g.fillAll(juce::Colour(0xff181818));g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
  if(plate.isValid())g.drawImage(plate,getLocalBounds().toFloat());
- if(labels)labels->draw(g,1.f,juce::AffineTransform::scale(getWidth()/1960.f,getHeight()/225.f));
+ if(auto* activeLabels=(theme==1?lightLabels.get():labels.get()))activeLabels->draw(g,1.f,juce::AffineTransform::scale(getWidth()/1960.f,getHeight()/225.f));
  juce::Graphics::ScopedSaveState save(g);g.addTransform(juce::AffineTransform::scale(getWidth()/1960.f,getHeight()/225.f));
  auto dot=[&](float x,float y,float radius,float deg,float size){float a=deg*juce::MathConstants<float>::pi/180.f;float px=x+std::sin(a)*radius,py=y-std::cos(a)*radius;g.setColour(juce::Colour(0xff110a06));g.fillEllipse(px-size,py-size,2*size,2*size);g.setColour(juce::Colour(0xff793526));g.fillEllipse(px-size*.63f,py-size*.63f,size*1.26f,size*1.26f);};
  dot(219,119.4f,32,r7::inputIndicatorDegrees(p.value("input")),3.2f);
@@ -256,7 +265,7 @@ juce::String R7Editor::formatted(int i)const{
 std::pair<juce::String,juce::String> R7Editor::lines()const{
  if(juce::Time::getMillisecondCounterHiRes()<overlayUntil){if(overlayParameter=="input")return {"Input Gain",juce::String(p.value("input"),1)+" dB"};if(overlayParameter=="wet")return {"Wet Mix",juce::String(p.value("wet"),1)+" %"};}
  if(mode==Mode::edit)return {r7::descriptors[edit].label,formatted(edit)};
- if(mode==Mode::system){switch(system){case 0:return {"Wet Mix",juce::String(p.value("wet"),1)+" %"};case 1:return {"Input Gain",juce::String(p.value("input"),1)+" dB"};case 2:return {"Motion",p.value("motion")>.5f?"Motion on":"Motion off"};case 3:return {"Display Level",juce::String(displayNames[displayPending])+(displayPending!=int(p.value("displayLevel"))?" *":"")};case 4:return {"Theme",themeNames[juce::jlimit(0,4,theme)]};default:return {"Model status",p.modelStatus.load()==4?"DSP error":p.modelStatus.load()==3?"Algorithmic DSP":"Not prepared"};}}
+ if(mode==Mode::system){switch(system){case 0:return {"Wet Mix",juce::String(p.value("wet"),1)+" %"};case 1:return {"Input Gain",juce::String(p.value("input"),1)+" dB"};case 2:return {"Motion",p.value("motion")>.5f?"Motion on":"Motion off"};case 3:return {"Display Level",juce::String(displayNames[displayPending])+(displayPending!=int(p.value("displayLevel"))?" *":"")};case 4:return {"Theme",themeNames[juce::jlimit(0,3,theme)]};default:return {"Model status",p.modelStatus.load()==4?"DSP error":p.modelStatus.load()==3?"Algorithmic DSP":"Not prepared"};}}
  if(mode==Mode::reg)return {"Recall Register",juce::String(slot+1)};
  if(mode==Mode::store)return {"Store Register",juce::String(slot+1)+" ?"};
  const int program=browsedProgram;
@@ -295,7 +304,7 @@ void R7Editor::turn(int n){
  }else if(mode==Mode::program){syncProgram();browsedProgram=r7::stepPreset(browsedProgram,n);p.rememberProgram(browsedProgram);}
  else if(mode==Mode::reg||mode==Mode::store)slot=(slot+n%4+4)%4;
  else if(mode==Mode::system){if(system==0)p.setValue("wet",juce::jlimit(0.f,100.f,p.value("wet")+n));if(system==1)p.setValue("input",juce::jlimit(-24.f,12.f,p.value("input")+n*.5f));if(system==2)p.setValue("motion",n>0?1.f:0.f);if(system==3)displayPending=juce::jlimit(0,4,displayPending+n);if(system==4){
-  const int chosen=juce::jlimit(0,4,theme+n);
+  const int chosen=juce::jlimit(0,3,theme+n);
   if(chosen!=theme){applyTheme(chosen);themeSettings().setValue("theme",chosen);themeSettings().saveIfNeeded();}
  }}
  repaint();
