@@ -1,7 +1,7 @@
 """Autonomous resumable architecture search. All persistent data is numeric."""
 from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
-import argparse,contextlib,ctypes,hashlib,json,os,sqlite3,sys,time,traceback
+import argparse,contextlib,ctypes,hashlib,json,os,sqlite3,sys,time,traceback,shutil
 from pathlib import Path
 import numpy as np
 from engine import Engine,FAMILIES,QUOTAS,SIZE,INVALID,generate,mutate,net,key,assess,canonical
@@ -64,13 +64,20 @@ class Job:
                            batch=batch,initial_budget=initial_budget,quota=self.quota)
         existing=self.db.execute("SELECT v FROM meta WHERE k='identity'").fetchone()
         if existing:
-            if json.loads(existing[0])!=self.identity:raise ValueError('Checkpoint incompatible with this dataset, build or immutable search settings. Select a new project directory or restore the original settings.')
-        elif not init:raise FileNotFoundError('No completed project checkpoint')
+            if json.loads(existing[0])!=self.identity:
+                self.db.close()
+                raise ValueError('Checkpoint incompatible with this dataset, build or immutable search settings. Select a new project directory or restore the original settings.')
+        elif not init:
+            self.db.close()
+            raise FileNotFoundError('No completed project checkpoint')
         else:
             with self.db:
                 self.put('identity',self.identity);self.put('state',dict(sequence=0,initial=[0]*5,cycle=0,last_refine=0,
                     stagnation=[0]*5,old_best=[None]*5,phase='random',round=0,invalid_streak=0,counts=[[0]*5 for _ in range(3)],valid_counts=[[0]*5 for _ in range(3)]))
-        self.state=self.get('state');self.cases={i:dataset.cases(i) for i in range(3)}
+        self.state=self.get('state')
+        if self.db.execute('PRAGMA quick_check').fetchone()[0]!='ok':
+            self.db.close();raise RuntimeError('SQLite integrity check failed; restore a healthy checkpoint')
+        self.cases={i:dataset.cases(i) for i in range(3)}
         atomic_json(self.folder/'data-report.json',dataset.report)
         self.started=time.monotonic();self.started_count=self.count(0)
     def get(self,k):return json.loads(self.db.execute('SELECT v FROM meta WHERE k=?',(k,)).fetchone()[0])
@@ -101,6 +108,9 @@ class Job:
         return result
     def batch_eval(self,stage,family,candidates,keys,strategy,initial=False):
         if not keys:return 0
+        if self.state['sequence']%50==0 and shutil.disk_usage(self.folder).free<1024**3:
+            raise RuntimeError('Less than 1 GiB free on project disk; checkpoint retained. Free space before continuing.')
+        event({'activity':{'stage':stage,'family':FAMILIES[family],'batch':len(keys),'strategy':strategy}})
         n=len(keys);c,score,m,valid=assess(self.engine,candidates,self.cases[stage],stage)
         audio_metrics={}
         if stage==2:
@@ -111,7 +121,9 @@ class Job:
             if len(ids):
                 dry,start,stop,refs=self.dataset.training_audio()
                 def original_score(i):
-                    y=self.engine.render(c[i],FS,dry,BASE_CONTROLS)[start:stop]
+                    try:y=self.engine.render(c[i],FS,dry,BASE_CONTROLS)[start:stop]
+                    except RuntimeError:return i,None,INVALID
+                    if np.max(abs(y))>10:return i,None,INVALID
                     measured={};loss=[]
                     bounds=((start,20*FS),(21*FS,26*FS),(26*FS,stop))
                     for j,ref in enumerate(refs):
@@ -126,7 +138,8 @@ class Job:
                     return i,measured,.8*float(np.mean(loss))+.2*float(np.max(loss))
                 with ThreadPoolExecutor(max_workers=min(4,self.engine.threads,len(ids))) as pool:
                     for i,d,sc in pool.map(original_score,ids):
-                        audio_metrics[i]=d;score[i]=.68*score[i]+.32*sc
+                        if d is None:valid[i]=False;score[i]=INVALID
+                        else:audio_metrics[i]=d;score[i]=.68*score[i]+.32*sc
         # Commit counts, candidate identities, elites and checkpoint together.
         # A power cut can lose at most one executing batch, not a whole night.
         with self.db:
@@ -239,6 +252,7 @@ class Job:
         self.state['cycle']=cycle;self.state['last_refine']=self.count(0)
         with self.db:self.put('state',self.state)
         self.export()
+        self.progress(2,0,0,0,'cycle complete')
         say(f'Refinement cycle {cycle} complete.')
         return True
     def export(self):
@@ -340,7 +354,7 @@ def run(args):
     folder=Path(args.project).resolve();folder.mkdir(parents=True,exist_ok=True)
     with ProjectLock(folder),wake_lock():
         stop_path=folder/'pause.request'
-        if stop_path.exists():stop_path.unlink()
+        if stop_path.exists() and not args.pause_prepared:stop_path.unlink()
         stop=lambda:stop_path.exists()
         engine=Engine(args.threads)
         from selftest import native_selftest
@@ -348,7 +362,9 @@ def run(args):
         dataset=Dataset(args.data,say=say)
         job=Job(folder,engine,dataset,args.batch,args.seed,args.initial_budget,init=not args.validate)
         if args.validate:
-            job.validate();return
+            try:job.validate()
+            finally:job.db.close()
+            return
         start=job.count(0);end=start+args.max_candidates if args.max_candidates else None
         try:
             while not stop():
@@ -376,6 +392,7 @@ def parser():
     p.add_argument('--refine-every',type=int,default=16000)
     p.add_argument('--medium-count',type=int,default=12);p.add_argument('--native-count',type=int,default=2)
     p.add_argument('--max-candidates',type=int,default=0,help='0 = run indefinitely')
+    p.add_argument('--pause-prepared',action='store_true',help=argparse.SUPPRESS)
     p.add_argument('--validate',action='store_true');p.add_argument('--no-auto-confirm',dest='auto_confirm',action='store_false')
     p.add_argument('--no-final-refine',dest='final_refine',action='store_false')
     return p

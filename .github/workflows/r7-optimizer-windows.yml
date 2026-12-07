@@ -39,6 +39,8 @@ jobs:
         run: |
           & .\dist\R7DSPOptimizer\R7DSPOptimizer.exe --self-test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & .\dist\R7DSPOptimizer\R7DSPOptimizer.exe --gui-smoke
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item README_RU.md dist/R7DSPOptimizer/
       - uses: actions/upload-artifact@v4
         with:

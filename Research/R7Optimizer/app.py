@@ -10,7 +10,7 @@ def worker():
         raise ValueError('Positive settings required')
     run(args)
 
-def launch():
+def launch(smoke=False):
     import tkinter as tk
     from tkinter import ttk,filedialog,messagebox
     root=tk.Tk();root.title('R7 DSP Optimizer · 1.0');root.geometry('1020x720');root.minsize(900,640)
@@ -99,6 +99,10 @@ def launch():
             command += ['--worker','--data',vals['data'],'--project',vals['project'],'--threads',str(vals['threads']),
                         '--batch',str(vals['batch']),'--initial-budget',str(vals['initial_budget']),'--refine-every',str(vals['refine_every'])]
             if mode=='validate':command+=['--validate']
+            else:
+                flag=Path(vals['project'])/'pause.request'
+                if flag.exists():flag.unlink()
+                command+=['--pause-prepared']
             env=os.environ.copy();env['PYTHONUTF8']='1';env['PYTHONUNBUFFERED']='1'
             proc=subprocess.Popen(command,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,encoding='utf-8',errors='replace',
                                   text=True,env=env,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
@@ -115,6 +119,9 @@ def launch():
         if current['process'] is None:return
         (Path(project.get())/'pause.request').touch();stage.set('Остановка после текущей партии и сохранение checkpoint…');pause.configure(state='disabled')
     def update_status(s):
+        if 'activity' in s:
+            a=s['activity'];stage.set(f"Обработка {a['batch']} конфигураций · {['8 кГц','24 кГц','96 кГц'][a['stage']]} · {a['family']}")
+            return
         if 'validation' in s:
             a=s['validation'];p=a['original_test_signal']['full']['peak_dbfs']
             append(f"Независимая проверка: {'PASS' if a['passes_target'] else 'цель не достигнута'}. Пик полного сигнала {p:.2f} dBFS.")
@@ -167,11 +174,15 @@ def launch():
         p=Path(project.get())/'status.json'
         if p.is_file():update_status(json.loads(p.read_text(encoding='utf-8')))
     except Exception:pass
-    root.after(150,tick);root.mainloop()
+    if smoke:
+        root.update_idletasks();root.update();root.destroy();print('GUI SMOKE PASS',flush=True)
+    else:
+        root.after(150,tick);root.mainloop()
 
 if __name__=='__main__':
     try:
         if len(sys.argv)>1 and sys.argv[1]=='--worker':worker()
+        elif len(sys.argv)>1 and sys.argv[1]=='--gui-smoke':launch(smoke=True)
         elif len(sys.argv)>1 and sys.argv[1]=='--self-test':
             from selftest import native_selftest
             from engine import Engine
