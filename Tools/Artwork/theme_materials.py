@@ -1,51 +1,37 @@
-"""Additional coatings applied to the existing R7 physical panel materials.
-
-Only materials change. The original source builds every object, camera and light.
-THEME: classic, street_art, j_art, freak_orange or cold_mint.
-"""
+"""Coatings only. Shared model-space planar UVs and independent PBR maps."""
 import bpy, os
 from pathlib import Path
-
-def apply_theme(panel, end, case, lid):
+def apply_theme(panel,end,case,lid):
     theme=os.getenv('R7_THEME','classic')
     if theme=='classic': return
-    art=theme in ('street_art','j_art')
-    if not art and theme not in ('freak_orange','cold_mint'):
-        raise ValueError('Unknown R7_THEME: '+theme)
-    artdir=Path(__file__).resolve().parent/'theme-art'
+    folder=Path(__file__).parent/'theme-art'/theme
     for mat in (panel,end,case,lid):
-        n=mat.node_tree.nodes; l=mat.node_tree.links; bs=n.get('Principled BSDF')
-        old=next((x.from_socket for x in bs.inputs['Base Color'].links), None)
-        coord=n.new('ShaderNodeTexCoord')
-        noise=n.new('ShaderNodeTexNoise'); noise.inputs['Scale'].default_value=38.0; noise.inputs['Detail'].default_value=3.0; noise.inputs['Roughness'].default_value=.65
-        l.new(coord.outputs['Object'],noise.inputs['Vector'])
-        fine=n.new('ShaderNodeTexNoise'); fine.inputs['Scale'].default_value=420; fine.inputs['Detail'].default_value=2
-        l.new(coord.outputs['Object'],fine.inputs['Vector'])
-        if art:
-            # Project a transparent pigment layer in world coordinates. Controls
-            # retain their original materials, with lighting and bevels unchanged.
-            geom=n.new('ShaderNodeNewGeometry'); sep=n.new('ShaderNodeSeparateXYZ');l.new(geom.outputs['Position'],sep.inputs[0])
-            addx=n.new('ShaderNodeMath');addx.operation='ADD';addx.inputs[1].default_value=9.8;l.new(sep.outputs['X'],addx.inputs[0])
-            divx=n.new('ShaderNodeMath');divx.operation='DIVIDE';divx.inputs[1].default_value=19.6;l.new(addx.outputs[0],divx.inputs[0])
-            addy=n.new('ShaderNodeMath');addy.operation='ADD';addy.inputs[1].default_value=1.125;l.new(sep.outputs['Y'],addy.inputs[0])
-            divy=n.new('ShaderNodeMath');divy.operation='DIVIDE';divy.inputs[1].default_value=2.25;l.new(addy.outputs[0],divy.inputs[0])
-            vec=n.new('ShaderNodeCombineXYZ');l.new(divx.outputs[0],vec.inputs['X']);l.new(divy.outputs[0],vec.inputs['Y'])
-            tex=n.new('ShaderNodeTexImage');tex.image=bpy.data.images.load(str(artdir/(theme+'.png')),check_existing=True);tex.extension='CLIP';l.new(vec.outputs[0],tex.inputs['Vector'])
-            mask=n.new('ShaderNodeMath');mask.operation='MULTIPLY';l.new(tex.outputs['Alpha'],mask.inputs[0]);l.new(noise.outputs['Fac'],mask.inputs[1])
-            strength=n.new('ShaderNodeMath');strength.operation='MULTIPLY_ADD';strength.inputs[1].default_value=.35;strength.inputs[2].default_value=.64;l.new(noise.outputs['Fac'],strength.inputs[0])
-            l.remove(mask.inputs[1].links[0]);l.new(strength.outputs[0],mask.inputs[1])
-            mix=n.new('ShaderNodeMixRGB');mix.blend_type='MIX';l.new(mask.outputs[0],mix.inputs[0]);
-            if old:l.new(old,mix.inputs[1])
-            else:mix.inputs[1].default_value=(*mat.diffuse_color[:3],1)
-            l.new(tex.outputs['Color'],mix.inputs[2]);l.new(mix.outputs[0],bs.inputs['Base Color'])
-        else:
-            # Pigment colour varies very subtly with actual coat density.
-            shades={'freak_orange':((.31,.025,.009,1),(.48,.060,.019,1)), 'cold_mint':((.008,.075,.086,1),(.012,.14,.15,1))}
-            ramp=n.new('ShaderNodeValToRGB');ramp.color_ramp.elements[0].color=shades[theme][0];ramp.color_ramp.elements[1].color=shades[theme][1]
-            l.new(noise.outputs['Fac'],ramp.inputs[0]);l.new(ramp.outputs[0],bs.inputs['Base Color'])
-            bs.inputs['Metallic'].default_value=.20
-        rough=n.new('ShaderNodeMapRange');rough.inputs['To Min'].default_value=.47;rough.inputs['To Max'].default_value=.61;l.new(noise.outputs['Fac'],rough.inputs['Value']);l.new(rough.outputs[0],bs.inputs['Roughness'])
-        bump=n.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.12;bump.inputs['Distance'].default_value=.0015
+        n=mat.node_tree.nodes;l=mat.node_tree.links;bs=n.get('Principled BSDF')
+        old=next((x.from_socket for x in bs.inputs['Base Color'].links),None)
+        geom=n.new('ShaderNodeNewGeometry')
+        sep=n.new('ShaderNodeSeparateXYZ');l.new(geom.outputs['Position'],sep.inputs[0])
+        vec=n.new('ShaderNodeCombineXYZ')
+        for axis,offset,span in [('X',9.8,19.6),('Y',1.125,2.25)]:
+            add=n.new('ShaderNodeMath');add.operation='ADD';add.inputs[1].default_value=offset
+            source=sep.outputs[axis]
+            if axis=='Y' and mat in (case,lid):
+                # Unfold the visible top surface along depth instead of stretching
+                # a single row of the frontal texture along the Z axis.
+                depth=n.new('ShaderNodeMath');depth.operation='MULTIPLY_ADD';depth.inputs[1].default_value=.55;depth.inputs[2].default_value=.90
+                l.new(sep.outputs['Z'],depth.inputs[0]);source=depth.outputs[0]
+            l.new(source,add.inputs[0])
+            div=n.new('ShaderNodeMath');div.operation='DIVIDE';div.inputs[1].default_value=span;l.new(add.outputs[0],div.inputs[0]);l.new(div.outputs[0],vec.inputs[axis])
+        def tex(name):
+            t=n.new('ShaderNodeTexImage');t.label=name;t.image=bpy.data.images.load(str(folder/(name+'.png')),check_existing=True)
+            if name!='base_color':t.image.colorspace_settings.name='Non-Color'
+            t.extension='EXTEND';l.new(vec.outputs[0],t.inputs['Vector']);return t.outputs['Color']
+        mix=n.new('ShaderNodeMixRGB');mix.label='Old black finish / spray pigment'
+        if old:l.new(old,mix.inputs[1])
+        else:mix.inputs[1].default_value=(.009,.009,.009,1)
+        l.new(tex('coverage'),mix.inputs[0]);l.new(tex('base_color'),mix.inputs[2])
+        wear=n.new('ShaderNodeMixRGB');wear.label='Local exposed metal';l.new(tex('edge_wear'),wear.inputs[0]);l.new(mix.outputs[0],wear.inputs[1]);wear.inputs[2].default_value=(.26,.25,.23,1)
+        l.new(wear.outputs[0],bs.inputs['Base Color']);l.new(tex('roughness'),bs.inputs['Roughness']);l.new(tex('metallic'),bs.inputs['Metallic'])
+        bump=n.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.25;bump.inputs['Distance'].default_value=.002
         previous=next((x.from_socket for x in bs.inputs['Normal'].links),None)
         if previous:l.new(previous,bump.inputs['Normal'])
-        l.new(fine.outputs['Fac'],bump.inputs['Height']);l.new(bump.outputs[0],bs.inputs['Normal'])
+        l.new(tex('bump'),bump.inputs['Height']);l.new(bump.outputs[0],bs.inputs['Normal'])

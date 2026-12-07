@@ -34,12 +34,9 @@ The render source uses `R7_THEME=classic`, `street_art`, `j_art`,
 `freak_orange` or `cold_mint`. Theme materials are applied to the four
 original housing materials only, before any geometry is built. All scenes
 retain the same objects, camera, lights, output size and 3D control meshes.
-The two illustrated themes use transparent pigment masks from
-`Tools/Artwork/theme-art/`; the masks are projected onto the housing material,
-not placed over the rendered interface. The silver controls and optical glass
-retain their original materials. `make_theme_art.py` recreates the masks using
-Pillow and Noto CJK / DejaVu Sans. The supplied masks do not require these
-fonts at render time.
+The two illustrated themes use a continuous raster pigment atlas.
+Generate the material maps first as described below. The silver controls
+and optical glass retain their original materials.
 
 ```sh
 R7_THEME=cold_mint R7_TEXTURES=/path/to/textures R7_ART_OUTPUT=/path/to/output SAMPLES=128 SAVE_SCENE=1 blender -b --factory-startup -t 8 --python Tools/Artwork/render_panel.py
@@ -53,3 +50,24 @@ the unchanged Classic resource. The other resources are embedded into the
 plugin; a single cached image is displayed by all editor instances. The theme
 selection is stored in the user's application settings, independent of sound
 parameters and presets.
+
+### Revised reference-based coatings
+
+The original simple pigment illustrations are superseded by the continuous
+raster atlas `Tools/Artwork/theme-art/reference_atlas.png`, reconstructed
+from the two approved reference photographs after an initial direct extraction
+and masked interpolation pass. The atlas contains only pigment artwork, no
+hardware. It is fitted to the housing footprint; separate depth projection
+prevents striping on the top cover. Label regions are softly darkened in the
+pigment map without changing the silkscreen.
+
+Run `python Tools/Artwork/make_theme_maps.py` (Pillow, NumPy, SciPy) to
+reproduce the final six maps per theme. The generated per-theme folders contain
+base color, roughness, bump, metallic, paint coverage, and edge wear PNGs.
+The coating mixes each pigment with the original black finish using coverage,
+and introduces exposed metal only through the edge wear mask. The original
+geometry and controls are untouched. Classic bypasses all theme material changes.
+
+For a direct extraction experiment only, pass the four original reference
+paths followed by iteration number 1. Iteration 2 uses the reconstructed atlas;
+iteration 3 fits the artwork and adjusts surface contrast for the final render.
