@@ -52,6 +52,11 @@ int main(int argc,char** argv){
    auto* control=dynamic_cast<PanelControl*>(ed->findChildWithID(name));
    check(control!=nullptr,"missing control");check(control->keyPressed(juce::KeyPress(key)),"control did not handle key");
   };
+  for(const char* name : {"input", "mix", "encoder", "system", "display"}) {
+   auto* c=dynamic_cast<PanelControl*>(ed->findChildWithID(name));
+   check(c && !c->keyPressed(juce::KeyPress(juce::KeyPress::spaceKey)), "panel consumed space");
+   check(!c->getMouseClickGrabsKeyboardFocus(), "panel mouse click grabs focus");
+  }
   auto h=r7::banks[0],pl=r7::banks[1];
   for(const auto& bank:r7::banks)p.rememberProgram(bank.first);
   p.setCurrentProgram(h.first);
@@ -111,6 +116,8 @@ int main(int argc,char** argv){
   auto* bl=dynamic_cast<juce::ListBox*>(browser->findChildWithID("preset-banks"));
   auto* ps=dynamic_cast<juce::ListBox*>(browser->findChildWithID("preset-programs"));
   check(bl&&ps&&bl->getListBoxModel()->getNumRows()==7,"browser bank list");
+  check(!bl->keyPressed(juce::KeyPress(juce::KeyPress::spaceKey)) && !ps->keyPressed(juce::KeyPress(juce::KeyPress::spaceKey)), "browser list consumed space");
+  check(!bl->getMouseClickGrabsKeyboardFocus() && !ps->getMouseClickGrabsKeyboardFocus(), "browser list mouse click grabs focus");
   bl->selectRow(1);check(ps->getListBoxModel()->getNumRows()==pl.count,"browser did not change preset bank");
   ps->selectRow(2);check(p.getCurrentProgram()==0,"browser focus changed running program");
   ps->getListBoxModel()->returnKeyPressed(2);check(p.getCurrentProgram()==pl.first+2,"browser load failed");

@@ -28,22 +28,34 @@ class PresetBrowser final : public juce::Component {
     struct Model final : juce::ListBoxModel {
         std::function<int()> size;
         std::function<void(int,juce::Graphics&,int,int,bool)> draw;
-        std::function<void(int)> choose,select;
+        std::function<void(int)> choose,select,onReturn;
         int getNumRows() override { return size ? size() : 0; }
         void paintListBoxItem(int row,juce::Graphics& g,int w,int h,bool selected) override {
             if(draw)draw(row,g,w,h,selected);
         }
         void selectedRowsChanged(int row) override { if(select&&row>=0)select(row); }
         void listBoxItemClicked(int row,const juce::MouseEvent&) override { if(choose&&row>=0)choose(row); }
-        void returnKeyPressed(int row) override { if(choose&&row>=0)choose(row); }
+        void returnKeyPressed(int row) override { if(row>=0) { if(onReturn)onReturn(row); else if(choose)choose(row); } }
     };
     Model bankModel,presetModel;
-    juce::ListBox bankList{"Banks",&bankModel},presetList{"Presets",&presetModel};
+    struct BrowserList final : juce::ListBox {
+        BrowserList(const juce::String& name, juce::ListBoxModel* model) : juce::ListBox(name, model) {}
+        bool keyPressed(const juce::KeyPress& key) override {
+            return key == juce::KeyPress::spaceKey ? false : juce::ListBox::keyPressed(key);
+        }
+    };
+    struct BrowserButton final : juce::TextButton {
+        using juce::TextButton::TextButton;
+        bool keyPressed(const juce::KeyPress& key) override {
+            return key == juce::KeyPress::spaceKey ? false : juce::TextButton::keyPressed(key);
+        }
+    };
+    BrowserList bankList{"Banks",&bankModel},presetList{"Presets",&presetModel};
     juce::Label heading,description,bankHeading,presetHeading;
     struct BrowserLook final:juce::LookAndFeel_V4 {
         juce::Font getTextButtonFont(juce::TextButton&,int h) override{return panelFont(std::min(15.f,float(h)*.62f));}
     } look;
-    juce::TextButton close{"Close"};
+    BrowserButton close{"Close"};
     std::function<void(int)> load;
     std::function<int(int)> remembered;
     int bank=0,active=0,preview=0;
@@ -98,9 +110,10 @@ public:
                       static_cast<juce::Component*>(&bankHeading),static_cast<juce::Component*>(&presetHeading),
                       static_cast<juce::Component*>(&close),static_cast<juce::Component*>(&bankList),static_cast<juce::Component*>(&presetList)})
             addAndMakeVisible(c);
-        close.setLookAndFeel(&look);close.setColour(juce::TextButton::buttonColourId,juce::Colour(0xff363636));
+        close.setMouseClickGrabsKeyboardFocus(false);close.setLookAndFeel(&look);close.setColour(juce::TextButton::buttonColourId,juce::Colour(0xff363636));
         close.onClick=[this]{if(auto* box=findParentComponentOfClass<juce::CallOutBox>())box->dismiss();};
         for(auto* box:{&bankList,&presetList}){
+            box->setMouseClickGrabsKeyboardFocus(false);
             box->setColour(juce::ListBox::backgroundColourId,juce::Colour(list));
             box->setColour(juce::ListBox::outlineColourId,juce::Colour(line));
             box->setOutlineThickness(1);box->setRowHeight(30);
@@ -113,7 +126,8 @@ public:
             paintRow(g,w,h,selected,b.name,juce::String(b.count));
         };
         bankModel.select=[this](int i){selectBank(i);};
-        bankModel.choose=[this](int i){selectBank(i);presetList.grabKeyboardFocus();};
+        bankModel.choose=[this](int i){selectBank(i);};
+        bankModel.onReturn=[this](int i){selectBank(i);presetList.grabKeyboardFocus();};
         presetModel.size=[this]{return r7::banks[static_cast<size_t>(bank)].count;};
         presetModel.draw=[this](int i,juce::Graphics& g,int w,int h,bool selected){
             const int program=r7::banks[static_cast<size_t>(bank)].first+i;
@@ -140,12 +154,12 @@ public:
 }
 
 PanelControl::PanelControl(juce::String name,std::function<void()> a,std::function<void(int)> b):press(std::move(a)),step(std::move(b)){
- setName(name);setTitle(name);setTooltip(name);setWantsKeyboardFocus(true);setMouseCursor(step?juce::MouseCursor::UpDownResizeCursor:juce::MouseCursor::PointingHandCursor);
+ setName(name);setTitle(name);setTooltip(name);setWantsKeyboardFocus(true);setMouseClickGrabsKeyboardFocus(false);setMouseCursor(step?juce::MouseCursor::UpDownResizeCursor:juce::MouseCursor::PointingHandCursor);
 }
 void PanelControl::paint(juce::Graphics&g){
  if(down&&!step&&getComponentID()!="display"){g.setColour(juce::Colours::black.withAlpha(.19f));g.fillEllipse(getLocalBounds().toFloat().reduced(3));}
 }
-void PanelControl::mouseDown(const juce::MouseEvent&){grabKeyboardFocus();down=true;last=0;dragged=false;repaint();}
+void PanelControl::mouseDown(const juce::MouseEvent&){down=true;last=0;dragged=false;repaint();}
 void PanelControl::mouseDoubleClick(const juce::MouseEvent&){if((getComponentID()=="input"||getComponentID()=="mix")&&press)press();}
 void PanelControl::mouseDrag(const juce::MouseEvent& e){
  if(!step)return;int pos=(e.getDistanceFromDragStartX()-e.getDistanceFromDragStartY())/4;int delta=pos-last;
@@ -156,7 +170,7 @@ void PanelControl::mouseWheelMove(const juce::MouseEvent&,const juce::MouseWheel
 bool PanelControl::keyPressed(const juce::KeyPress& k){
  if(step&&(k==juce::KeyPress::upKey||k==juce::KeyPress::rightKey)){step(1);return true;}
  if(step&&(k==juce::KeyPress::downKey||k==juce::KeyPress::leftKey)){step(-1);return true;}
- if(press&&(k==juce::KeyPress::returnKey||k==juce::KeyPress::spaceKey)){press();return true;}return false;
+ if(press&&k==juce::KeyPress::returnKey){press();return true;}return false;
 }
 R7Editor::R7Editor(R7Processor& proc):AudioProcessorEditor(proc),p(proc){
  plate=juce::ImageCache::getFromMemory(R7Artwork::hardware_jpg,R7Artwork::hardware_jpgSize);
