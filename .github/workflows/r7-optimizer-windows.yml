@@ -44,6 +44,6 @@ jobs:
           Copy-Item README_RU.md dist/R7DSPOptimizer/
       - uses: actions/upload-artifact@v4
         with:
-          name: R7DSPOptimizer-2.1-Windows-x64
+          name: R7DSPOptimizer-3.0-Windows-x64
           path: Research/R7Optimizer/dist/R7DSPOptimizer/
           if-no-files-found: error

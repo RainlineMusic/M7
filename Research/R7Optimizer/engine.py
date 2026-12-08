@@ -6,9 +6,9 @@ import numpy as np
 
 HERE=Path(__file__).resolve().parent
 GLOBAL=30;LINES=32;NETWORKS=8;HEADER=12;STRIDE=HEADER+6*LINES
-LEGACY_SIZE=GLOBAL+NETWORKS*STRIDE;SIZE=LEGACY_SIZE+80;METRICS=57;ABI=6002
-FAMILIES=('Independent multitap loops','Weakly coupled loops','FDN / feedforward / output AP','Nested all-pass','Cascaded networks','Graph: coupled tanks')
-QUOTAS=(150,150,180,180,100,240)
+LEGACY_SIZE=GLOBAL+NETWORKS*STRIDE;SIZE=LEGACY_SIZE+80;METRICS=57;ABI=6003
+FAMILIES=('Independent multitap loops','Weakly coupled loops','FDN / feedforward / output AP','Nested all-pass','Cascaded networks','Graph: coupled tanks','Adaptive signed lattice')
+QUOTAS=(100,100,130,160,80,180,250)
 INVALID=1.e6
 def net(c,i):return c[GLOBAL+i*STRIDE:GLOBAL+(i+1)*STRIDE]
 def db(x):return 20*np.log10(np.maximum(x,1.e-12))
@@ -101,6 +101,11 @@ def generate(family,rng):
             for j in range(i+1,nets):
                 if rng.random()<.45:m[i,j]=rng.uniform(-.6,.6)
                 if rng.random()<.45:m[j,i]=rng.uniform(-.5,.5)
+    if family==6:
+        for i in range(nets):
+            p=net(c,i);ln=int(p[0]);p[1]=8
+            for k in range(2,6):p[HEADER+k*LINES:HEADER+k*LINES+ln]=rng.uniform(-1.5,1.5,ln)
+            c[LEGACY_SIZE+i*8:LEGACY_SIZE+(i+1)*8]=rng.uniform(-1.2,1.2,8)
     return canonical(c)
 
 def canonical(c):
@@ -126,11 +131,14 @@ def canonical(c):
         ln=max(4,min(LINES,int(p[0])));p[0]=ln
         if family==0:p[1]=6
         if family==1:p[1]=7
+        if family==6:p[1]=8
         if p[1]==0 and ln&(ln-1):p[1]=1
         for j in range(6):p[HEADER+j*LINES+ln:HEADER+(j+1)*LINES]=0
         p[HEADER:HEADER+ln]=np.round(p[HEADER:HEADER+ln]*96000)/96000
     g=c[LEGACY_SIZE:]
-    if family!=5:g[:]=0
+    if family==6:
+        g[:64]=np.clip(g[:64],-1.55,1.55);g[n*8:]=0
+    elif family!=5:g[:]=0
     else:
         m=g[:64].reshape(8,8);m[n:,:]=0;m[:,n:]=0;np.fill_diagonal(m,0)
         g[64+n:72]=0;g[72+n:80]=0
@@ -187,6 +195,11 @@ def mutate(parent,rng,kind='mixed',scale=1.):
         c[14]+=rng.normal(0,.12*scale);c[15]+=rng.normal(0,.1*scale);c[16]+=rng.normal(0,.05*scale)
         for k in range(2,6):
             ix=HEADER+k*LINES+int(rng.integers(ln));p[ix]*=np.exp(rng.normal(0,.16*scale))
+    if family==6:
+        ni=int(rng.integers(int(c[0])));q=net(c,ni);ln=int(q[0])
+        j=HEADER+int(rng.integers(2,6))*LINES+int(rng.integers(ln))
+        q[j]+=rng.normal(0,.13*scale)
+        c[LEGACY_SIZE+ni*8+int(rng.integers(8))]+=rng.normal(0,.10*scale)
     if family==5 and rng.random()<.55:
         g=c[LEGACY_SIZE:];n=int(c[0]);i,j=rng.choice(n,2,replace=False)
         if kind=='topology':
@@ -203,23 +216,24 @@ def mutate(parent,rng,kind='mixed',scale=1.):
         p=net(c,i);ln=int(p[0]);p[2:8]=np.clip(p[2:8],[.0001,.08,.15,.12,25,100],[3,12,3,2,1000,20000])
         p[11]=np.clip(p[11],0,250);p[HEADER:HEADER+ln]=np.clip(p[HEADER:HEADER+ln],.001,.15)
         p[HEADER+LINES:HEADER+LINES+ln]=np.clip(p[HEADER+LINES:HEADER+LINES+ln],.8,1)
-        for k in range(2,6):p[HEADER+k*LINES:HEADER+k*LINES+ln]=np.clip(p[HEADER+k*LINES:HEADER+k*LINES+ln],.1,3)
+        for k in range(2,6):p[HEADER+k*LINES:HEADER+k*LINES+ln]=np.clip(p[HEADER+k*LINES:HEADER+k*LINES+ln],-3 if family==6 else .1,3)
     return canonical(c)
 
 def condition_score(m,stage):
-    # Lower is better. Absolute level, envelope and spectral energy constrain
-    # the trivial near-silent least-squares solution. Ratios of tiny bins are
-    # bounded so silent noise-floor regions cannot dominate the objective.
-    phase=np.clip(m[:,0],0,8);peak=np.clip(m[:,1],0,8)
-    level=np.abs(np.clip(db(m[:,2]),-36,36))/12
-    env=np.mean(np.abs(np.clip(db(m[:,4:19:2]),-36,36)),axis=1)/18
-    band=np.mean(np.abs(np.clip(db(m[:,38:45]),-36,36)),axis=1)/18
-    stereo=np.mean(np.abs(np.clip(db(m[:,23:27]),-36,36)),axis=1)/18
-    phase_w=(.42,.70,.84)[stage]
-    structure=.35*level+.28*env+.22*band+.15*stereo
-    # Recover normalized correlation from residual and power ratios.
+    """Level-invariant phase plus absolute level & time/frequency structure.
+    A zero/quiet response cannot improve the phase term by shrinking energy.
+    """
+    level=np.abs(np.clip(db(m[:,2]),-48,48))
+    env=np.mean(np.abs(np.clip(db(m[:,4:19:2]),-48,48)),axis=1)
+    band=np.mean(np.abs(np.clip(db(m[:,38:45]),-48,48)),axis=1)
+    stereo=np.mean(np.abs(np.clip(db(m[:,23:27]),-48,48)),axis=1)
+    # Phase error if both waveforms had unit energy, used only as a metric;
+    # the actual output remains at its fixed fitted gain.
     corr=np.clip((1+m[:,2]**2-m[:,0]**2)/(2*np.maximum(m[:,2],1e-9)),-1,1)
-    return phase_w*(.66*phase+.24*peak+.10*(1-corr))+(1-phase_w)*structure+.26*level
+    phase=np.sqrt(np.maximum(0,2-2*corr))
+    w=(.18,.32,.48)[stage]
+    structure=.28*level/6+.32*env/12+.30*band/12+.10*stereo/6
+    return w*phase+(1-w)*structure+.18*level/6+.05*np.minimum(m[:,1],8)
 
 def assess(engine,candidates,cases,stage,fit=True):
     c=np.ascontiguousarray(candidates,np.float32).copy();n=len(c)
@@ -238,10 +252,11 @@ def assess(engine,candidates,cases,stage,fit=True):
             dots+=np.where(v[:,None],m[:,49:53],0)*weight
             powers+=np.where(v[:,None],m[:,53:57],0)*weight
             target+=e*weight
-        reg=(2.5,1.5,1.5)[stage]
+        # Constrained least squares: optimum real signed gain at matched
+        # aggregate path energy (across all training settings). No arbitrary
+        # per-condition normalization, no benefit from fading output.
         sign=np.where(dots<0,-1.,1.)
-        prior=sign*np.sqrt(np.maximum(powers*target[None,:],0.))
-        gain=(dots+reg*prior)/(powers*(1+reg)+1e-7*target[None,:]+1.e-30)
+        gain=sign*np.sqrt(target[None,:]/np.maximum(powers,1.e-30))
         c[:,22:26]=np.clip(gain,-8,8).astype(np.float32)
     else:valid=np.ones(n,bool)
     metrics=[];scores=[]
@@ -254,7 +269,7 @@ def assess(engine,candidates,cases,stage,fit=True):
     valid&=(np.min(levels,axis=0)>.08)&(np.max(levels,axis=0)<8.)
     # Prevent a quiet almost-null response from being a native finalist.
     base_ix=[i for i,x in enumerate(cases) if x['name'] in ('late_a','late_b')]
-    if base_ix:valid&=(np.min(levels[base_ix],axis=0)>.25)&(np.max(levels[base_ix],axis=0)<4.)
+    if base_ix:valid&=(np.min(levels[base_ix],axis=0)>.50)&(np.max(levels[base_ix],axis=0)<2.)
     score=np.where(valid&np.isfinite(score),score,INVALID)
     return c,score,np.stack(metrics),valid
 
@@ -284,7 +299,7 @@ def differential(parent,a,b,rng):
         if int(net(a,i)[0])!=int(p[0]) or int(net(b,i)[0])!=int(p[0]):return None
         off=GLOBAL+i*STRIDE;ids+=list(range(off+2,off+8))
         ids+=list(range(off+HEADER,off+HEADER+int(p[0])))
-    if int(c[7])==5:ids+=list(range(LEGACY_SIZE,SIZE))
+    if int(c[7]) in (5,6):ids+=list(range(LEGACY_SIZE,SIZE))
     ids=np.array(ids);ids=ids[rng.random(len(ids))<.35]
     if not len(ids):return None
     c[ids]+=rng.uniform(.3,.8)*(a[ids]-b[ids])
@@ -344,3 +359,59 @@ def coordinate_pair(c,rng):
     for sign in (-1,1):
         q=c.copy();q[i]=np.clip(center+sign*h,lo,hi);out.append(canonical(q))
     return out
+
+
+def lattice_readout_fit(engine,c,cases,rng):
+    """Fit signed C readout for one bank by native-rate ridge regression.
+    All columns are generated by the recurrent network, never measured taps.
+    """
+    if int(c[7])!=6:return None
+    ni=int(rng.integers(int(c[0])));p=net(c,ni);ln=int(p[0])
+    cond=next((x for x in cases if x['name']=='late_a'),None)
+    other=next((x for x in cases if x['name']=='late_b'),None)
+    if cond is None or other is None or cond['target'].shape!=other['target'].shape:return None
+    fs=cond['fs'];controls=cond['controls'];length=min(cond['target'].shape[1],int(fs*.20))
+    ids=list(rng.choice(ln,min(6,ln),replace=False));dest=int(rng.integers(2))
+    offset=GLOBAL+ni*STRIDE+HEADER+(4+dest)*LINES
+    base=c.copy();base[offset+np.array(ids)]=0
+    try:
+        # Target/prediction sampled only for the fit; normal 96k assessment
+        # independently recomputes full metrics and fixed gains.
+        fixed=engine.impulse(base,fs,length,controls)[dest::2,::3].astype(np.float64)
+        y=(((cond['target'][dest::2,:length:3].astype(np.float64)+other['target'][dest::2,:length:3])*.5)-fixed).reshape(-1)
+        cols=[]
+        for i in ids:
+            q=base.copy();q[offset+i]=1
+            cols.append((engine.impulse(q,fs,length,controls)[dest::2,::3]-fixed).reshape(-1))
+        A=np.column_stack(cols);G=A.T@A;prior=c[offset+np.array(ids)].astype(np.float64)
+        ridge=max(float(np.trace(G))/len(ids)*.15,1e-20)
+        w=np.linalg.solve(G+ridge*np.eye(len(ids)),A.T@y+ridge*prior)
+        out=c.copy();out[offset+np.array(ids)]=np.clip(w,-3,3)
+        return canonical(out)
+    except (RuntimeError,np.linalg.LinAlgError):return None
+
+def directed_proposals(c,rng):
+    """Paired coordinate probes targeted at the filter/decay mismatch."""
+    out=[]
+    for ni in range(int(c[0])):
+        off=GLOBAL+ni*STRIDE
+        for ix,lo,hi in [(off+3,.08,12),(off+4,.15,3),(off+5,.12,2),(off+6,25,1000),(off+7,100,20000)]:
+            for f in (.72,1.38):
+                q=c.copy();q[ix]=np.clip(q[ix]*f,lo,hi);out.append(canonical(q))
+    rng.shuffle(out)
+    return out
+
+
+def seed_decay(c,ident,rng):
+    """Measured decay laws constrain seed ranges, not known preset controls."""
+    d=ident.get('decay_priors',{}).get('late_a')
+    if not d or any(v is None or v<=0 for v in d):return c
+    c=c.copy();low,mid,high=d
+    for i in range(int(c[0])):
+        p=net(c,i)
+        p[3]=np.clip(mid*rng.uniform(.7,1.5),.08,12)
+        p[4]=np.clip(low/mid*rng.uniform(.8,1.25),.15,3)
+        p[5]=np.clip(high/mid*rng.uniform(.8,1.25),.12,2)
+    vlf=ident.get('vlf_identification',{}).get('median_energy_hz')
+    if vlf and 15<vlf<250:net(c,0)[11]=np.clip(vlf*rng.uniform(.7,1.5),15,250)
+    return canonical(c)

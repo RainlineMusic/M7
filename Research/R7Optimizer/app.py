@@ -13,7 +13,7 @@ def worker():
 def launch(smoke=False):
     import tkinter as tk
     from tkinter import ttk,filedialog,messagebox
-    root=tk.Tk();root.title('R7 DSP Optimizer · 2.1');root.geometry('1020x720');root.minsize(900,640)
+    root=tk.Tk();root.title('R7 DSP Optimizer · 3.0');root.geometry('1020x720');root.minsize(900,640)
     style=ttk.Style(root)
     if 'clam' in style.theme_names():style.theme_use('clam')
     style.configure('Title.TLabel',font=('Segoe UI',22,'bold'))
@@ -26,11 +26,12 @@ def launch(smoke=False):
     ttk.Label(header,text='Автономный поиск чисто алгоритмической архитектуры · 16 / 48 / 96 кГц',style='Hint.TLabel').pack(anchor='w',pady=(3,0))
     form=ttk.LabelFrame(root,text='Проект и измерения',padding=10);form.grid(row=1,column=0,sticky='ew',padx=16)
     form.columnconfigure(1,weight=1)
-    settings_path=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'Rainline'/'R7DSPOptimizer'/'settings-v21.json'
+    settings_path=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'Rainline'/'R7DSPOptimizer'/'settings-v3.json'
     try:settings=json.loads(settings_path.read_text(encoding='utf-8'))
     except Exception:
         try:
-            old=json.loads(settings_path.with_name('settings-v2.json').read_text(encoding='utf-8'))
+            oldpath=next(p for p in (settings_path.with_name('settings-v21.json'),settings_path.with_name('settings-v2.json')) if p.is_file())
+            old=json.loads(oldpath.read_text(encoding='utf-8'))
             settings={k:old[k] for k in ('data','project','threads','initial_budget') if k in old}
         except Exception:settings={}
     data=tk.StringVar(value=settings.get('data',''));project=tk.StringVar(value=settings.get('project',str(Path.home()/'R7OptimizerProject')))
@@ -62,11 +63,11 @@ def launch(smoke=False):
     ttk.Label(dash,textvariable=stage,style='Hint.TLabel').grid(row=2,column=0,columnspan=4,sticky='w')
     middle=ttk.Frame(root,padding=(16,0));middle.grid(row=3,column=0,sticky='nsew')
     middle.columnconfigure(0,weight=1);middle.rowconfigure(1,weight=1)
-    tree=ttk.Treeview(middle,columns=('family','count','valid','coarse','medium','native'),show='headings',height=6)
+    tree=ttk.Treeview(middle,columns=('family','count','valid','coarse','medium','native'),show='headings',height=7)
     for col,label,width in [('family','Архитектура',300),('count','48 кГц',110),('valid','Валидные',110),('coarse','Score 48k',90),('medium','96k short',90),('native','96k full',90)]:
         tree.heading(col,text=label);tree.column(col,width=width,anchor='w' if col=='family' else 'e')
     tree.grid(row=0,column=0,sticky='ew')
-    for i,name in enumerate(('Независимые multitap loops','Слабосвязанные loops','FDN + feedforward + выходные AP','Вложенные all-pass','Каскадные сети','Граф связанных сетей')):
+    for i,name in enumerate(('Независимые multitap loops','Слабосвязанные loops','FDN + feedforward + выходные AP','Вложенные all-pass','Каскадные сети','Граф связанных сетей','Адаптивная знаковая решётка')):
         tree.insert('', 'end',iid=str(i),values=(name,'—','—','—','—','—'))
     logframe=ttk.LabelFrame(middle,text='Журнал',padding=5);logframe.grid(row=1,column=0,sticky='nsew',pady=(10,0))
     logframe.rowconfigure(0,weight=1);logframe.columnconfigure(0,weight=1)

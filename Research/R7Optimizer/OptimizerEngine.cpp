@@ -144,7 +144,7 @@ struct Evaluator {
     }
     bool configure(const float* c) {
         for(int i=0;i<kCandidateSize;++i)if(!std::isfinite(c[i])||std::abs(c[i])>1.e8f)return false;
-        family=std::max(0,std::min(5,int(std::lround(c[7]))));
+        family=std::max(0,std::min(6,int(std::lround(c[7]))));
         networks=std::max(1,std::min(kMaxNetworks,int(std::lround(c[0]))));
         diffType=std::max(0,std::min(3,int(std::lround(c[1]))));
         stages=std::max(0,std::min(kMaxStages,int(std::lround(c[2]))));
@@ -202,7 +202,8 @@ struct Evaluator {
             q.matrix=std::max(0,std::min(7,int(std::lround(p[1]))));
             if(q.matrix==0&&(q.lines&(q.lines-1)))q.matrix=1;
             if(family==0)q.matrix=6;       // independent recursive loops
-            if(family==1)q.matrix=7;       // weak nearest-neighbour coupling
+            if(family==1)q.matrix=7;
+            if(family==6)q.matrix=8;       // weak nearest-neighbour coupling
             q.gain=clampf(p[2],0.f,3.f); q.t60=clampf(p[3]*std::pow(controlRt/2.f,rtExponent),.08f,12.f);
             q.lowT60=clampf(p[4],.15f,3.f);q.highT60=clampf(p[5],.12f,2.f);
             q.lowHz=clampf(p[6],25.f,float(dspFs*.25));q.highHz=clampf(p[7],100.f,float(dspFs*.47));
@@ -238,11 +239,26 @@ struct Evaluator {
                 q.tapGain[i]=clampf(tapMix*std::pow(controlDensity/5.f,densityExponent),-.95f,.95f)*signFor(q.seed+uint32_t(i*13+71));
                 q.wBL[i]=clampf(bLWeights[i],.1f,3.f);q.wBR[i]=clampf(bRWeights[i],.1f,3.f);
                 q.wCL[i]=clampf(cLWeights[i],.1f,3.f);q.wCR[i]=clampf(cRWeights[i],.1f,3.f);
+                if(family==6){
+                    q.wBL[i]=clampf(bLWeights[i],-3.f,3.f);q.wBR[i]=clampf(bRWeights[i],-3.f,3.f);
+                    q.wCL[i]=clampf(cLWeights[i],-3.f,3.f);q.wCR[i]=clampf(cRWeights[i],-3.f,3.f);
+                }
                 const float requested=dspFs*.001f*modDepthMs*(.25f+.75f*unit(q.seed*59u+uint32_t(i*19+2)));
                 modSamples[ni][i]=std::min(requested,std::max(0.f,float(d-2)-.01f));
                 phaseInc[ni][i]=float(2.*kPi*modRateHz*(.65f+.8f*unit(q.seed*229u+uint32_t(i*41)))/dspFs);
             }
             buildVectors(q);
+            if(family==6){
+                // Two staggered layers of local, independently adjustable
+                // orthogonal rotations, rather than a seeded fixed matrix.
+                const float* a=c+kLegacySize+ni*8;
+                q.rotationCount=0;
+                for(int layer=0;layer<2;++layer)for(int j=layer;j<q.lines;j+=2){
+                    const int k=(j+1)%q.lines;
+                    float ang=clampf(a[(j/2+4*layer)%8],-1.55f,1.55f);
+                    q.rotations[q.rotationCount++]={j,k,std::cos(ang),std::sin(ang)};
+                }
+            }
         }
         // Separate low-frequency recursive branch. It has its own delay state
         // and decay mapping; it is not an LP filter attached to the main tank.
@@ -300,7 +316,14 @@ struct Evaluator {
             q.house[i]=signFor(q.seed*911u+uint32_t(i*73+3));
         }
         auto normalise=[&](std::array<float,kMaxLines>& v){double e=0.;for(int i=0;i<q.lines;++i)e+=double(v[i])*v[i];const float k=float(1./std::sqrt(std::max(e,1.e-20)));for(int i=0;i<q.lines;++i)v[i]*=k;};
-        normalise(q.bL);normalise(q.bR);normalise(q.cL);normalise(q.cR);
+        if(family==6){
+            for(int i=0;i<q.lines;++i){
+                q.bL[i]=q.wBL[i];q.bR[i]=q.wBR[i];
+                // Linear readout, enabling variable projection.
+                q.cL[i]=q.wCL[i]/std::sqrt(float(q.lines));q.cR[i]=q.wCR[i]/std::sqrt(float(q.lines));
+            }
+            normalise(q.bL);normalise(q.bR);
+        }else{normalise(q.bL);normalise(q.bR);normalise(q.cL);normalise(q.cR);}
         q.rotationCount=0;
         auto addRotation=[&](int a,int b,float angle){q.rotations[q.rotationCount++]={a,b,std::cos(angle),std::sin(angle)};};
         if(q.matrix==4){
@@ -346,7 +369,7 @@ struct Evaluator {
             if(power){for(int step=1;step<n;step*=2)for(int base=0;base<n;base+=2*step)for(int j=0;j<step;++j){float a=x[base+j],b=x[base+j+step];x[base+j]=a+b;x[base+j+step]=a-b;}const float k=1.f/std::sqrt(float(n));for(int i=0;i<n;++i)x[i]*=k;return;}
         }
         if(q.matrix==1){float dot=0.f;for(int i=0;i<n;++i)dot+=q.house[i]*x[i];const float k=2.f*dot/float(n);for(int i=0;i<n;++i)x[i]-=k*q.house[i];return;}
-        if(q.matrix==4||q.matrix==5){
+        if(q.matrix==4||q.matrix==5||q.matrix==8){
             for(int i=0;i<q.rotationCount;++i){const auto& r=q.rotations[i];float a=x[r.a],b=x[r.b];x[r.a]=r.co*a+r.si*b;x[r.b]=-r.si*a+r.co*b;}
             return;
         }
@@ -638,7 +661,7 @@ int renderAudio(double sampleRate,const float* candidate,const float* input,int 
 }
 }
 
-R7_API int r7_optimizer_abi(){return 6002;}
+R7_API int r7_optimizer_abi(){return 6003;}
 R7_API int r7_optimizer_size(){return r7search::kCandidateSize;}
 R7_API int r7_optimizer_metrics(){return r7search::kMetricCount;}
 R7_API int r7_architecture_search_batch(double sampleRate,const float* candidates,

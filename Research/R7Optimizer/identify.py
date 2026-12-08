@@ -4,7 +4,7 @@ Recurrence lags describe predictive dependencies, not proved hardware delays.
 No samples of the measured impulse are retained or used by the DSP.
 """
 import numpy as np
-from scipy.signal import correlate,find_peaks
+from scipy.signal import correlate,find_peaks,butter,sosfilt
 from scipy.ndimage import median_filter
 
 def lag_peaks(h,fs=96000,max_lag=.15):
@@ -56,7 +56,44 @@ def identify(native):
                 'relative_rms_a_db':float(20*np.log10(max(np.linalg.norm(residual)/max(np.linalg.norm(y),1e-20),1e-12))),
                 'relative_rms_b_db':float(20*np.log10(max(np.linalg.norm(err)/max(np.linalg.norm(z),1e-20),1e-12)))})
     priors=sorted({k for k,v in stable}|{lags[i] for i in chosen}|{3707,3822})
-    return {'rate':fs,'lag_priors':priors,'shared_recurrence_steps':scores,'stable_repeat_peaks':stable,
+    # Fit shared cross-output recurrence using both input probes as
+    # independent realizations of a common 2x2 delayed linear operator.
+    cross=[]
+    plags=sorted(set([3707,3822]+[lags[i] for i in chosen[:6]]))
+    if stop>max(plags)+32:
+        ix=np.arange(max(max(plags),int(.15*fs)),stop,7)
+        def xy(h):
+            v=h.reshape(2,2,-1)
+            Y=v[:,:,ix].transpose(0,2,1).reshape(-1,2)
+            X=np.concatenate([v[:,:,ix-k].transpose(0,2,1).reshape(-1,2) for k in plags],axis=1)
+            return X.astype(float),Y.astype(float)
+        X,Y=xy(a);V,Z=xy(b);G=X.T@X;ridge=max(float(np.trace(G))/len(G)*.01,1e-20)
+        M=np.linalg.solve(G+ridge*np.eye(len(G)),X.T@Y)
+        cross={'lags':plags,'matrices':M.reshape(-1,2,2).transpose(0,2,1).tolist(),
+               'repeat_b_relative_db':float(20*np.log10(max(np.linalg.norm(Z-V@M)/max(np.linalg.norm(Z),1e-30),1e-12)))}
+    vlf={}
+    if 'vlf_9' in cases and 'vlf_18' in cases:
+        data=[a,b,cases['vlf_9']['target'],cases['vlf_18']['target']]
+        n=min(x.shape[1] for x in data);Y=np.stack([x[:,:n] for x in data]).astype(float)
+        X=np.array([[1.,1.],[1.,1.],[1.,10**(-9/20)],[1.,10**(-18/20)]])
+        parts=(np.linalg.pinv(X)@Y.reshape(4,-1)).reshape(2,4,n)
+        error=Y.reshape(4,-1)-X@parts.reshape(2,-1)
+        vlf={'mix_residual_db':float(20*np.log10(max(np.linalg.norm(error)/max(np.linalg.norm(Y),1e-30),1e-12))),
+             'vlf_to_late_db':float(20*np.log10(max(np.linalg.norm(parts[1])/max(np.linalg.norm(parts[0]),1e-30),1e-12)))}
+        spec=np.sum(abs(np.fft.rfft(parts[1],axis=-1))**2,axis=0)
+        freq=np.fft.rfftfreq(n,1/fs);vlf['median_energy_hz']=float(freq[min(len(freq)-1,np.searchsorted(np.cumsum(spec),.5*spec.sum()))])
+    decay={}
+    for name in ('rt_02','rt_05','late_a','rt_8'):
+        if name not in cases:continue
+        h=cases[name]['target'];values=[]
+        for lo,hi in ((35,150),(250,2000),(4000,12000)):
+            f=sosfilt(butter(2,[lo,hi],fs=fs,btype='bandpass',output='sos'),h,axis=-1)
+            e=np.cumsum(np.sum(f*f,axis=0)[::-1])[::-1];curve=10*np.log10(np.maximum(e/max(e[0],1e-30),1e-30))
+            mask=(curve<=-5)&(curve>=-25)
+            sl=np.polyfit(np.flatnonzero(mask)/fs,curve[mask],1)[0] if mask.sum()>100 else 0
+            values.append(float(-60/sl) if sl<0 else None)
+        decay[name]=values
+    return {'rate':fs,'lag_priors':priors,'cross_recurrence':cross,'vlf_identification':vlf,'decay_priors':decay,'shared_recurrence_steps':scores,'stable_repeat_peaks':stable,
             'conditions':report,'note':'Predictive lag hypotheses only; no impulse coefficients exported to the audio engine.'}
 
 def spectral_signature(h,fs):

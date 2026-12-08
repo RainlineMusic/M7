@@ -12,7 +12,7 @@ def require(value,message):
 def native_selftest(engine,quick=False,say=print):
     t=time.monotonic();records=[]
     rates=(48000,96000) if quick else (8000,24000,48000,96000)
-    for family in range(6):
+    for family in range(7):
         c=generate(family,np.random.default_rng(71+family));c[6]=.24 if family else 0
         # Compact geometry that fits the test window for all cascades.
         c[0]=2 if family>=4 else 1

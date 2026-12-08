@@ -4,13 +4,13 @@ from concurrent.futures import ThreadPoolExecutor
 import argparse,contextlib,ctypes,hashlib,json,os,sqlite3,sys,time,traceback,shutil
 from pathlib import Path
 import numpy as np
-from engine import Engine,FAMILIES,QUOTAS,SIZE,INVALID,generate,mutate,net,key,assess,canonical,LEGACY_SIZE,ABI,seed_delays,to_graph,differential,graph_output_fit,coordinate_pair
+from engine import Engine,FAMILIES,QUOTAS,SIZE,INVALID,generate,mutate,net,key,assess,canonical,LEGACY_SIZE,ABI,seed_delays,to_graph,differential,graph_output_fit,coordinate_pair,lattice_readout_fit,directed_proposals,seed_decay
 from measurements import Dataset,db,stats,rms,FS,BASE_CONTROLS
 from scipy.signal import butter,sosfilt,resample_poly
 
 from identify import identify,spectral_signature,spectral_loss
-VERSION='2.1.0'
-SCHEMA=2
+VERSION='3.0.0'
+SCHEMA=3
 TOP=(48,24,8)
 NF=len(FAMILIES)
 STRATEGIES=('topology','attack','spectrum','decay','mixed','local')
@@ -52,8 +52,6 @@ class Job:
     def __init__(self,folder,engine,dataset,batch,seed,initial_budget,*,init=True):
         self.folder=Path(folder);self.engine=engine;self.dataset=dataset;self.batch=batch;self.seed=seed
         self.folder.mkdir(parents=True,exist_ok=True)
-        if init and not (self.folder/'search.sqlite3').exists():
-            upgrade_v20(self.folder,dataset.fingerprint,seed,initial_budget,engine.digest,signature(),batch)
         self.db=sqlite3.connect(self.folder/'search.sqlite3',timeout=10)
         self.db.execute('PRAGMA journal_mode=WAL');self.db.execute('PRAGMA synchronous=FULL')
         self.db.executescript('''
@@ -101,26 +99,31 @@ class Job:
             if case:self.spectral_ref[stage]=spectral_signature(case['target'],case['fs'])
 
     def load_legacy(self):
+        # The objective changed: import geometries, never old scores or counts.
         old=self.folder.parent/'search.sqlite3'
         if not old.is_file():return {}
         conn=sqlite3.connect(old.resolve().as_uri()+'?mode=ro',uri=True)
         try:
             identity=json.loads(conn.execute("SELECT v FROM meta WHERE k='identity'").fetchone()[0])
-            if identity.get('version')!='1.0.0':return {}
+            if not identity.get('version','').startswith(('1.','2.')):return {}
             if identity.get('dataset')!=self.dataset.fingerprint:
-                say('Legacy data fingerprint differs; no candidates imported.')
-                return {}
+                say('Legacy data fingerprint differs; no candidates imported.');return {}
+            if conn.execute('PRAGMA quick_check').fetchone()[0]!='ok':raise RuntimeError('Legacy DB integrity check failed')
             out={i:[] for i in range(NF)};seen=set()
-            for family in range(NF-1):
-                for (raw,) in conn.execute('SELECT c FROM elite WHERE family=? ORDER BY stage DESC,score LIMIT 12',(family,)):
+            for family in range(6):
+                for (raw,) in conn.execute('SELECT c FROM elite WHERE family=? ORDER BY stage DESC,score LIMIT 36',(family,)):
                     v=np.frombuffer(raw,dtype='<f4')
-                    if len(v)!=LEGACY_SIZE:continue
-                    c=np.zeros(SIZE,np.float32);c[:LEGACY_SIZE]=v;c=canonical(c);k=key(c)
+                    if len(v) not in (LEGACY_SIZE,SIZE):continue
+                    c=np.zeros(SIZE,np.float32);c[:len(v)]=v;c=canonical(c);k=key(c)
                     if k in seen:continue
                     seen.add(k);out[family].append(c)
-                    if family>=2 and len(out[5])<16:out[5].append(to_graph(c))
-            say(f'Imported {sum(map(len,out.values()))} seed architectures from 1.0; all will be re-scored.')
-            atomic_json(self.folder/'legacy-import.json',{'version':'1.0.0','seed_counts':[len(out[i]) for i in range(NF)],'old_scores_used':False})
+                    if family>=2 and len(out[6])<32:
+                        q=c.copy();q[7]=6;q[LEGACY_SIZE:]=0
+                        out[6].append(canonical(q))
+            try:counts=conn.execute('SELECT stage,count(*) FROM seen GROUP BY stage').fetchall()
+            except sqlite3.OperationalError:counts=[]
+            say(f'Imported {sum(map(len,out.values()))} prior geometries; every score will be recalculated.')
+            atomic_json(self.folder/'legacy-import.json',{'version':identity['version'],'source_counts':counts,'seed_counts':[len(out[i]) for i in range(NF)],'old_scores_used':False})
             return out
         finally:conn.close()
     def get(self,k):return json.loads(self.db.execute('SELECT v FROM meta WHERE k=?',(k,)).fetchone()[0])
@@ -194,10 +197,10 @@ class Job:
                             a=max(a,start);b=min(b,stop)
                             z=stats(y[a-start:b-start],ref[a-start:b-start])
                             measured[f"training_audio_{j}_{k}"]=z
-                            r=10**(z['relative_rms_db']/20)
-                            p=10**((z['peak_dbfs']-z['target_peak_dbfs'])/20)
-                            level=abs(z['level_delta_db'])/12
-                            loss.append(.70*r+.30*p+.24*min(level,4))
+                            phase=np.sqrt(max(0.,2-2*np.clip(z['correlation'],-1,1)))
+                            peak=10**((z['peak_dbfs']-z['target_peak_dbfs'])/20)
+                            level=abs(z['level_delta_db'])/6
+                            loss.append(.45*phase+.05*min(peak,8)+.70*min(level,8))
                     return i,measured,.8*float(np.mean(loss))+.2*float(np.max(loss))
                 with ThreadPoolExecutor(max_workers=min(4,self.engine.threads,len(ids))) as pool:
                     for i,d,sc in pool.map(original_score,ids):
@@ -269,16 +272,19 @@ class Job:
         initial=self.state['initial'][family]<self.quota[family]
         if initial:n=min(n,self.quota[family]-self.state['initial'][family])
         rng=self.rng(0,family)
-        parents=self.rows(1,family,12)+self.rows(0,family,24)
+        parents=self.rows(2,family,6)+self.rows(1,family,12)+self.rows(0,family,24)
         self.state['phase']='adaptive'
         kind=self.residual_strategy(family) if parents else 'mixed'
         stale=self.state['stagnation'][family]
         def pool():
             # Try old leader geometries before random variants.
             yield from self.legacy.get(family,[])
+            if parents:
+                yield from directed_proposals(self.candidate(parents[0]),rng)[:n//3]
             for j in range(n*8):
                 if not parents or rng.random()<(.4 if stale>=3 else .25):
                     c=generate(family,rng)
+                    if rng.random()<.6:c=seed_decay(c,self.identification,rng)
                     yield seed_delays(c,self.priors,rng) if rng.random()<.55 else c
                 else:
                     p=self.candidate(parents[int(rng.integers(len(parents)))])
@@ -300,6 +306,9 @@ class Job:
         omitted=np.setdiff1d(np.arange(len(k)),elite)
         extra=list(rng.choice(omitted,random_n,replace=False)) if random_n else []
         selected=elite+extra
+        prior_keys={key(x) for x in self.legacy.get(family,[])}
+        forced=[i for i,v in enumerate(k) if v in prior_keys]
+        selected=list(dict.fromkeys(forced+selected))
         self.batch_eval(0,family,c[selected],[k[i] for i in selected],'48k-promoted:16k+explore',initial,screen=(k,valid))
 
     def refine(self,stop,medium_count=8,native_count=2):
@@ -314,11 +323,14 @@ class Job:
             if stale>=2:kind='topology'
             pool=[self.candidate(r) for r in coarse[:2]]
             if cycle==1:
-                pool.extend(self.legacy.get(family,[])[:1])
+                pool=self.legacy.get(family,[])[:4]+pool
                 if family==5:pool.insert(1,mutate(pool[0],rng,'topology',1.))
             if parents:
                 lead=self.candidate(parents[0])
-                pool=coordinate_pair(lead,rng)+pool
+                pool=directed_proposals(lead,rng)[:4]+coordinate_pair(lead,rng)+pool
+                if family==6:
+                    fitted=lattice_readout_fit(self.engine,lead,self.cases[1],rng)
+                    if fitted is not None:pool.insert(0,fitted)
                 if family==5:
                     fitted=graph_output_fit(self.engine,lead,self.cases[1])
                     if fitted is not None:pool.insert(0,fitted)
@@ -341,7 +353,7 @@ class Job:
             with self.db:self.put('state',self.state)
         # Rotate full checks fairly, giving one extra slot to strongest
         # short-rate family every third cycle. Never rank across fidelities.
-        families=[(2*(cycle-1))%NF,(2*(cycle-1)+1)%NF]
+        families=list(range(NF)) if cycle==1 else [(2*(cycle-1))%NF,(2*(cycle-1)+1)%NF]
         if cycle==1 or cycle%3==0:
             best=self.rows(1,limit=1)
             if best and best[0][4] not in families:families.append(best[0][4])
@@ -467,38 +479,18 @@ def checkpoint_version(folder):
 
 def project_folder(path):
     p=Path(path).resolve()
-    v=checkpoint_version(p)
-    if v.startswith('1.'):
-        # Existing v2 child is preferred; a pristine 1.0 can seed a new v2.1.
-        p=p/'v2' if (p/'v2'/'search.sqlite3').is_file() else p/'v2.1'
+    # Resolve the latest existing checkpoint, even if user picks project root.
+    for _ in range(4):
         v=checkpoint_version(p)
-    if v=='2.0.0':p=p/'v2.1'
+        if v.startswith('1.'):
+            children=[p/'v2.1',p/'v2']
+            nextp=next((q for q in children if (q/'search.sqlite3').exists()),None)
+        elif v=='2.0.0':nextp=p/'v2.1' if (p/'v2.1'/'search.sqlite3').exists() else None
+        else:nextp=None
+        if nextp is None:break
+        p=nextp
+    if checkpoint_version(p).startswith(('1.','2.')):p=p/'v3'
     return p
-
-def upgrade_v20(folder,dataset,seed,budget,dll,code,batch):
-    source=folder.parent/'search.sqlite3'
-    if not source.is_file():return
-    tmp=folder/'migration.sqlite3.tmp'
-    try:
-        with contextlib.closing(sqlite3.connect(source.resolve().as_uri()+'?mode=ro',uri=True)) as src:
-            row=src.execute("SELECT v FROM meta WHERE k='identity'").fetchone()
-            old=json.loads(row[0]) if row else {}
-            if old.get('version')!='2.0.0':return
-            if old.get('schema')!=2 or old.get('dataset')!=dataset or old.get('seed')!=seed or old.get('initial_budget')!=budget:
-                raise ValueError('2.0 checkpoint dataset/seed/budget mismatch: keep original settings.')
-            if src.execute('PRAGMA quick_check').fetchone()[0]!='ok':raise RuntimeError('Old checkpoint failed SQLite integrity check')
-            with contextlib.closing(sqlite3.connect(tmp)) as dst:
-                src.backup(dst)
-                new=dict(old,version=VERSION,dll=dll,code=code,batch=batch)
-                with dst:
-                    dst.execute("UPDATE meta SET v=? WHERE k='identity'",(json.dumps(new),))
-                    dst.execute("INSERT OR REPLACE INTO meta VALUES(?,?)",('migrated_from',json.dumps(old)))
-                if dst.execute('PRAGMA quick_check').fetchone()[0]!='ok':raise RuntimeError('Migration integrity check failed')
-                dst.execute('PRAGMA journal_mode=DELETE')
-        os.replace(tmp,folder/'search.sqlite3')
-        say('2.0 checkpoint copied to 2.1: exact 48/96k scores, counters and history retained.')
-    finally:
-        if tmp.exists():tmp.unlink()
 
 def run(args):
     folder=project_folder(args.project);folder.mkdir(parents=True,exist_ok=True)
@@ -542,7 +534,7 @@ def parser():
     p.add_argument('--threads',type=int,default=6);p.add_argument('--batch',type=int,default=128)
     p.add_argument('--seed',type=int,default=20261207);p.add_argument('--initial-budget',type=int,default=1000000)
     p.add_argument('--refine-every',type=int,default=2048)
-    p.add_argument('--medium-count',type=int,default=4);p.add_argument('--native-count',type=int,default=1)
+    p.add_argument('--medium-count',type=int,default=8);p.add_argument('--native-count',type=int,default=1)
     p.add_argument('--max-candidates',type=int,default=0,help='0 = run indefinitely')
     p.add_argument('--pause-prepared',action='store_true',help=argparse.SUPPRESS)
     p.add_argument('--validate',action='store_true');p.add_argument('--no-auto-confirm',dest='auto_confirm',action='store_false')
