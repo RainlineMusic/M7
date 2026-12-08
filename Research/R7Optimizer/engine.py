@@ -1,6 +1,7 @@
 """Typed native interface and algorithmic candidate generation."""
 from __future__ import annotations
 import ctypes,sys,hashlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
 
@@ -235,6 +236,15 @@ def condition_score(m,stage):
     structure=.28*level/6+.32*env/12+.30*band/12+.10*stereo/6
     return w*phase+(1-w)*structure+.18*level/6+.05*np.minimum(m[:,1],8)
 
+def evaluate_cases(engine,c,cases,fit_only=False):
+    # For native finalists n=1, the per-candidate native batch uses only one
+    # core; distribute independent measured settings instead. For large
+    # batches keep the existing per-candidate parallelism.
+    jobs=max(1,min(len(cases),engine.threads//max(1,len(c))))
+    if jobs==1:return [engine.evaluate(c,q,fit_only=fit_only) for q in cases]
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        return list(pool.map(lambda q:engine.evaluate(c,q,fit_only=fit_only),cases))
+
 def assess(engine,candidates,cases,stage,fit=True):
     c=np.ascontiguousarray(candidates,np.float32).copy();n=len(c)
     if fit:
@@ -245,8 +255,8 @@ def assess(engine,candidates,cases,stage,fit=True):
         dots=np.zeros((n,4));powers=np.zeros_like(dots);target=np.zeros(4)
         valid=np.ones(n,bool)
         # Full condition sharing at each stage; never include the holdout.
-        for case in cases:
-            m,v=engine.evaluate(c,case,fit_only=True);valid&=v
+        for case,(m,v) in zip(cases,evaluate_cases(engine,c,cases,True)):
+            valid&=v
             e=np.sum(case['target'].astype(np.float64)**2,axis=1)
             weight=1/max(float(e.sum()),1e-20)
             dots+=np.where(v[:,None],m[:,49:53],0)*weight
@@ -260,8 +270,8 @@ def assess(engine,candidates,cases,stage,fit=True):
         c[:,22:26]=np.clip(gain,-8,8).astype(np.float32)
     else:valid=np.ones(n,bool)
     metrics=[];scores=[]
-    for case in cases:
-        m,v=engine.evaluate(c,case);valid&=v
+    for m,v in evaluate_cases(engine,c,cases):
+        valid&=v
         metrics.append(m);scores.append(condition_score(m,stage))
     vals=np.stack(scores);score=.8*np.mean(vals,axis=0)+.2*np.max(vals,axis=0)
     # Require meaningful output energy, even at the native phase-driven stage.
