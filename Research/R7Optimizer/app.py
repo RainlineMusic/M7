@@ -13,7 +13,7 @@ def worker():
 def launch(smoke=False):
     import tkinter as tk
     from tkinter import ttk,filedialog,messagebox
-    root=tk.Tk();root.title('R7 DSP Optimizer · 2.0');root.geometry('1020x720');root.minsize(900,640)
+    root=tk.Tk();root.title('R7 DSP Optimizer · 2.1');root.geometry('1020x720');root.minsize(900,640)
     style=ttk.Style(root)
     if 'clam' in style.theme_names():style.theme_use('clam')
     style.configure('Title.TLabel',font=('Segoe UI',22,'bold'))
@@ -23,16 +23,20 @@ def launch(smoke=False):
     root.columnconfigure(0,weight=1);root.rowconfigure(3,weight=1)
     header=ttk.Frame(root,padding=(16,12));header.grid(row=0,column=0,sticky='ew')
     ttk.Label(header,text='R7 DSP Optimizer',style='Title.TLabel').pack(anchor='w')
-    ttk.Label(header,text='Автономный поиск чисто алгоритмической архитектуры · 48 / 96 / 96 кГц',style='Hint.TLabel').pack(anchor='w',pady=(3,0))
+    ttk.Label(header,text='Автономный поиск чисто алгоритмической архитектуры · 16 / 48 / 96 кГц',style='Hint.TLabel').pack(anchor='w',pady=(3,0))
     form=ttk.LabelFrame(root,text='Проект и измерения',padding=10);form.grid(row=1,column=0,sticky='ew',padx=16)
     form.columnconfigure(1,weight=1)
-    settings_path=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'Rainline'/'R7DSPOptimizer'/'settings-v2.json'
+    settings_path=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'Rainline'/'R7DSPOptimizer'/'settings-v21.json'
     try:settings=json.loads(settings_path.read_text(encoding='utf-8'))
-    except Exception:settings={}
+    except Exception:
+        try:
+            old=json.loads(settings_path.with_name('settings-v2.json').read_text(encoding='utf-8'))
+            settings={k:old[k] for k in ('data','project','threads','initial_budget') if k in old}
+        except Exception:settings={}
     data=tk.StringVar(value=settings.get('data',''));project=tk.StringVar(value=settings.get('project',str(Path.home()/'R7OptimizerProject')))
     threads=tk.IntVar(value=settings.get('threads',min(6,os.cpu_count() or 6)))
-    batch=tk.IntVar(value=settings.get('batch',32));budget=tk.IntVar(value=settings.get('initial_budget',1000000))
-    refine=tk.IntVar(value=settings.get('refine_every',384))
+    batch=tk.IntVar(value=settings.get('batch',128));budget=tk.IntVar(value=settings.get('initial_budget',1000000))
+    refine=tk.IntVar(value=settings.get('refine_every',2048))
     inputs=[]
     for j,(label,v) in enumerate([('Папка с WAV / ZIP',data),('Папка проекта',project)]):
         ttk.Label(form,text=label).grid(row=j,column=0,sticky='w',padx=(0,10),pady=3)
@@ -49,7 +53,7 @@ def launch(smoke=False):
     dash=ttk.Frame(root,padding=(16,12));dash.grid(row=2,column=0,sticky='ew')
     for i in range(4):dash.columnconfigure(i,weight=1)
     metric_vars=[tk.StringVar(value='—') for _ in range(4)]
-    for i,label in enumerate(('Уникальные варианты','Скорость / с','96k short / full','Пик Late A/B · 96 кГц')):
+    for i,label in enumerate(('Варианты · 16/48 кГц','Скорость отбора / с','48k / 96k short / full','Пик Late A/B · 96 кГц')):
         cell=ttk.Frame(dash,padding=(4,5));cell.grid(row=0,column=i,sticky='ew')
         ttk.Label(cell,text=label).pack(anchor='w')
         ttk.Label(cell,textvariable=metric_vars[i],style='Metric.TLabel').pack(anchor='w')
@@ -123,7 +127,7 @@ def launch(smoke=False):
         (Path(project.get())/'pause.request').touch();stage.set('Остановка после текущей партии и сохранение checkpoint…');pause.configure(state='disabled')
     def update_status(s):
         if 'activity' in s:
-            a=s['activity'];stage.set(f"Обработка {a['batch']} конфигураций · {['48 кГц','96 кГц short','96 кГц full'][a['stage']]} · {a['family']}")
+            a=s['activity'];stage.set(f"Обработка {a['batch']} конфигураций · {({-1:'16 кГц screen',0:'48 кГц',1:'96 кГц short',2:'96 кГц full'})[a['stage']]} · {a['family']}")
             return
         if 'validation' in s:
             a=s['validation'];p=a['original_test_signal']['full']['peak_dbfs']
@@ -131,7 +135,7 @@ def launch(smoke=False):
             stage.set('Независимая проверка завершена; см. validation-96k.json.');return
         metric_vars[0].set(f"{s['evaluated']:,}".replace(',',' '))
         metric_vars[1].set(f"{s['speed_per_second']:.1f}")
-        metric_vars[2].set(f"{s['medium_evaluated']} / {s['native_evaluated']}")
+        metric_vars[2].set(f"{s.get('coarse_evaluated',s['evaluated'])} / {s['medium_evaluated']} / {s['native_evaluated']}")
         native=s.get('native_best')
         if native:metric_vars[3].set(f"{max(native['training_late_a']['peak_dbfs'],native['training_late_b']['peak_dbfs']):.1f} dBFS")
         else:metric_vars[3].set('—')

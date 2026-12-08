@@ -26,17 +26,20 @@ class Engine:
         f32=np.ctypeslib.ndpointer(np.float32,flags='C_CONTIGUOUS')
         self.lib.r7_architecture_search_batch.argtypes=[ctypes.c_double,f32,f32,ctypes.c_int,ctypes.c_int,f32,ctypes.c_int]
         self.lib.r7_architecture_search_batch.restype=ctypes.c_int
+        self.lib.r7_architecture_fit_batch.argtypes=self.lib.r7_architecture_search_batch.argtypes
+        self.lib.r7_architecture_fit_batch.restype=ctypes.c_int
         self.lib.r7_architecture_render.argtypes=[ctypes.c_double,f32,f32,ctypes.c_int,f32]
         self.lib.r7_architecture_render.restype=ctypes.c_int
 
-    def evaluate(self,candidates,cond):
+    def evaluate(self,candidates,cond,fit_only=False):
         c=np.ascontiguousarray(candidates,dtype=np.float32).copy()
         if c.ndim!=2 or c.shape[1]!=SIZE or not len(c):raise ValueError('Invalid candidate matrix')
         c[:,17:22]=cond['controls']
         target=np.ascontiguousarray(cond['target'],np.float32)
         if target.ndim!=2 or target.shape[0]!=4:raise ValueError('Invalid True Stereo target')
         n=target.shape[1];m=np.empty((len(c),METRICS),np.float32)
-        rc=self.lib.r7_architecture_search_batch(cond['fs'],c,target,n,len(c),m,self.threads)
+        fn=self.lib.r7_architecture_fit_batch if fit_only else self.lib.r7_architecture_search_batch
+        rc=fn(cond['fs'],c,target,n,len(c),m,self.threads)
         if rc:raise RuntimeError(f'C++ evaluation failed: {rc}')
         valid=np.all(np.isfinite(m),axis=1)&(m[:,0]<INVALID)&(m[:,46]<INVALID)
         return m,valid
@@ -229,7 +232,7 @@ def assess(engine,candidates,cases,stage,fit=True):
         valid=np.ones(n,bool)
         # Full condition sharing at each stage; never include the holdout.
         for case in cases:
-            m,v=engine.evaluate(c,case);valid&=v
+            m,v=engine.evaluate(c,case,fit_only=True);valid&=v
             e=np.sum(case['target'].astype(np.float64)**2,axis=1)
             weight=1/max(float(e.sum()),1e-20)
             dots+=np.where(v[:,None],m[:,49:53],0)*weight

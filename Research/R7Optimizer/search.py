@@ -6,10 +6,10 @@ from pathlib import Path
 import numpy as np
 from engine import Engine,FAMILIES,QUOTAS,SIZE,INVALID,generate,mutate,net,key,assess,canonical,LEGACY_SIZE,ABI,seed_delays,to_graph,differential,graph_output_fit,coordinate_pair
 from measurements import Dataset,db,stats,rms,FS,BASE_CONTROLS
-from scipy.signal import butter,sosfilt
+from scipy.signal import butter,sosfilt,resample_poly
 
 from identify import identify,spectral_signature,spectral_loss
-VERSION='2.0.0'
+VERSION='2.1.0'
 SCHEMA=2
 TOP=(48,24,8)
 NF=len(FAMILIES)
@@ -52,6 +52,8 @@ class Job:
     def __init__(self,folder,engine,dataset,batch,seed,initial_budget,*,init=True):
         self.folder=Path(folder);self.engine=engine;self.dataset=dataset;self.batch=batch;self.seed=seed
         self.folder.mkdir(parents=True,exist_ok=True)
+        if init and not (self.folder/'search.sqlite3').exists():
+            upgrade_v20(self.folder,dataset.fingerprint,seed,initial_budget,engine.digest,signature(),batch)
         self.db=sqlite3.connect(self.folder/'search.sqlite3',timeout=10)
         self.db.execute('PRAGMA journal_mode=WAL');self.db.execute('PRAGMA synchronous=FULL')
         self.db.executescript('''
@@ -77,11 +79,18 @@ class Job:
                 self.put('identity',self.identity);self.put('state',dict(sequence=0,initial=[0]*NF,cycle=0,last_refine=0,
                     stagnation=[0]*NF,old_best=[None]*NF,phase='random',round=0,invalid_streak=0,counts=[[0]*NF for _ in range(3)],valid_counts=[[0]*NF for _ in range(3)]))
         self.state=self.get('state')
+        if 'screened' not in self.state:
+            self.state['screened']=list(self.state['counts'][0])
+            self.state['last_refine']=self.screen_count()
+            with self.db:self.put('state',self.state)
         if self.db.execute('PRAGMA quick_check').fetchone()[0]!='ok':
             self.db.close();raise RuntimeError('SQLite integrity check failed; restore a healthy checkpoint')
         self.cases={i:dataset.cases(i) for i in range(3)}
+        self.screen_cases=[dict(q,target=np.ascontiguousarray(resample_poly(q['target'][:,:int(.12*q['fs'])],1,int(q['fs']//16000),axis=-1)*(q['fs']//16000),np.float32),fs=16000)
+            for q in self.cases[0] if q['name'] in ('late_a','rt_02','rt_8')]
+        if not self.screen_cases:raise ValueError('No screen conditions')
         atomic_json(self.folder/'data-report.json',dataset.report)
-        self.started=time.monotonic();self.started_count=self.count(0)
+        self.started=time.monotonic();self.started_count=self.screen_count()
         self.identification=identify(getattr(dataset,'native',[]))
         atomic_json(self.folder/'identification.json',self.identification)
         self.priors=self.identification['lag_priors']
@@ -117,6 +126,7 @@ class Job:
     def get(self,k):return json.loads(self.db.execute('SELECT v FROM meta WHERE k=?',(k,)).fetchone()[0])
     def put(self,k,v):self.db.execute('INSERT OR REPLACE INTO meta VALUES(?,?)',(k,json.dumps(v,allow_nan=False)))
     def count(self,stage):return sum(self.state['counts'][stage])
+    def screen_count(self):return sum(self.state['screened'])
     def rows(self,stage,family=None,limit=32):
         if family is None:
             return self.db.execute('SELECT k,score,c,metrics,family FROM elite WHERE stage=? ORDER BY score LIMIT ?',(stage,limit)).fetchall()
@@ -128,6 +138,7 @@ class Job:
             k=key(c)
             if k in seen:continue
             if self.db.execute('SELECT 1 FROM seen WHERE stage=? AND k=?',(stage,k)).fetchone():continue
+            if stage==-1 and self.db.execute('SELECT 1 FROM seen WHERE stage=0 AND k=?',(k,)).fetchone():continue
             seen.add(k);out.append(c);keys.append(k)
             if len(out)==n:break
         return (np.ascontiguousarray(out,np.float32),keys) if out else (None,[])
@@ -140,7 +151,7 @@ class Job:
                 band_delta_db=[float(x) for x in 20*np.log10(np.maximum(z[38:45],1e-12))],
                 path_rms_db=[float(x) for x in 20*np.log10(np.maximum(z[19:23],1e-12))])
         return result
-    def batch_eval(self,stage,family,candidates,keys,strategy,initial=False):
+    def batch_eval(self,stage,family,candidates,keys,strategy,initial=False,screen=None):
         if not keys:return 0
         if self.state['sequence']%50==0 and shutil.disk_usage(self.folder).free<1024**3:
             raise RuntimeError('Less than 1 GiB free on project disk; checkpoint retained. Free space before continuing.')
@@ -195,6 +206,13 @@ class Job:
         # Commit counts, candidate identities, elites and checkpoint together.
         # A power cut can lose at most one executing batch, not a whole night.
         with self.db:
+            if screen is not None:
+                sk,sv=screen
+                self.db.executemany('INSERT INTO seen VALUES(?,?,?,?)',[(-1,k,family,int(v)) for k,v in zip(sk,sv)])
+                self.state['screened'][family]+=len(sk)
+                if initial:self.state['initial'][family]+=len(sk)
+                self.db.execute('INSERT INTO history(time,stage,family,n,valid,best,strategy) VALUES(?,?,?,?,?,?,?)',
+                                (time.time(),-1,family,len(sk),int(np.sum(sv)),None,'16k-screen'))
             for i,k in enumerate(keys):
                 self.db.execute('INSERT INTO seen VALUES(?,?,?,?)',(stage,k,family,int(valid[i])))
                 if valid[i]:
@@ -205,7 +223,8 @@ class Job:
                             (stage,family,stage,family,TOP[stage]))
             self.state['sequence']+=1
             self.state['counts'][stage][family]+=n;self.state['valid_counts'][stage][family]+=int(valid.sum())
-            if initial:self.state['initial'][family]+=n
+            if initial and screen is None:self.state['initial'][family]+=n
+            if stage==0 and screen is None:self.state['screened'][family]+=n
             best=self.rows(stage,family,1);value=float(best[0][1]) if best else None
             self.db.execute('INSERT INTO history(time,stage,family,n,valid,best,strategy) VALUES(?,?,?,?,?,?,?)',
                             (time.time(),stage,family,n,int(valid.sum()),value,strategy))
@@ -220,14 +239,14 @@ class Job:
         counts=[dict(family=FAMILIES[i],coarse=self.state['counts'][0][i],
                      valid=self.state['valid_counts'][0][i],
                      best=[(self.rows(s,i,1)[0][1] if self.rows(s,i,1) else None) for s in range(3)]) for i in range(NF)]
-        speed=(totals[0]-self.started_count)/max(time.monotonic()-self.started,1e-6)
+        speed=(self.screen_count()-self.started_count)/max(time.monotonic()-self.started,1e-6)
         best=self.rows(2,limit=1)
         native=None
         if best:
             mm=json.loads(best[0][3]);native=dict(id=best[0][0].hex(),family=FAMILIES[best[0][4]],score=best[0][1],
                 training_late_a=mm['late_a'],training_late_b=mm['late_b'])
         state=dict(version=VERSION,stage=stage,family=FAMILIES[family],batch=n,valid=valid,strategy=strategy,
-                   evaluated=totals[0],medium_evaluated=totals[1],native_evaluated=totals[2],
+                   evaluated=self.screen_count(),coarse_evaluated=totals[0],medium_evaluated=totals[1],native_evaluated=totals[2],
                    speed_per_second=round(speed,2),initial_completed=self.state['initial'],initial_quota=self.quota,
                    cycles=self.state['cycle'],phase=self.state['phase'],families=counts,native_best=native)
         atomic_json(self.folder/'status.json',state);event(state)
@@ -268,9 +287,20 @@ class Job:
                         q=differential(p,a,b,rng)
                         if q is not None:yield q;continue
                     yield mutate(p,rng,'topology' if stale>=2 and rng.random()<.5 else kind if rng.random()<.5 else 'mixed',min(2.5,1+.2*stale))
-        c,k=self.distinct(0,pool(),n)
+        c,k=self.distinct(-1,pool(),n)
         if not k:raise RuntimeError('Candidate generator stalled')
-        self.batch_eval(0,family,c,k,'adaptive:explore/DE/local',initial)
+        event({'activity':{'stage':-1,'family':FAMILIES[family],'batch':len(k),'strategy':'16k-screen'}})
+        _,scores,_,valid=assess(self.engine,c,self.screen_cases,0)
+        # Keep 25% of promoted slots as random exploration, including
+        # cases invalid only at 16k. Low-rate ranking cannot guarantee fidelity.
+        take=min(len(k),max(4,int(np.ceil(len(k)*.25))))
+        random_n=max(1,take//4) if take>1 else 0
+        rank=np.argsort(np.where(valid,scores,INVALID),kind='stable')
+        elite=list(rank[:take-random_n])
+        omitted=np.setdiff1d(np.arange(len(k)),elite)
+        extra=list(rng.choice(omitted,random_n,replace=False)) if random_n else []
+        selected=elite+extra
+        self.batch_eval(0,family,c[selected],[k[i] for i in selected],'48k-promoted:16k+explore',initial,screen=(k,valid))
 
     def refine(self,stop,medium_count=8,native_count=2):
         cycle=self.state['cycle']+1
@@ -324,7 +354,7 @@ class Job:
                 pool.insert(1,mutate(self.candidate(native[0]),rng,'local',.7))
             c,k=self.distinct(2,pool,native_count)
             if k:self.batch_eval(2,family,c,k,'96k-full:audio')
-        self.state['cycle']=cycle;self.state['last_refine']=self.count(0)
+        self.state['cycle']=cycle;self.state['last_refine']=self.screen_count()
         with self.db:self.put('state',self.state)
         self.export()
         self.progress(2,0,0,0,'cycle complete')
@@ -428,15 +458,47 @@ def wake_lock():
     finally:
         if os.name=='nt':ctypes.windll.kernel32.SetThreadExecutionState(0x80000000)
 
+def checkpoint_version(folder):
+    db=folder/'search.sqlite3'
+    if not db.is_file():return ''
+    with contextlib.closing(sqlite3.connect(db.resolve().as_uri()+'?mode=ro',uri=True)) as c:
+        row=c.execute("SELECT v FROM meta WHERE k='identity'").fetchone()
+        return json.loads(row[0]).get('version','') if row else ''
+
 def project_folder(path):
     p=Path(path).resolve()
-    db=p/'search.sqlite3'
-    if db.is_file():
-        with contextlib.closing(sqlite3.connect(db.as_uri()+'?mode=ro',uri=True)) as c:
-            row=c.execute("SELECT v FROM meta WHERE k='identity'").fetchone()
-            if row and json.loads(row[0]).get('version','').startswith('1.'):
-                return p/'v2'
+    v=checkpoint_version(p)
+    if v.startswith('1.'):
+        # Existing v2 child is preferred; a pristine 1.0 can seed a new v2.1.
+        p=p/'v2' if (p/'v2'/'search.sqlite3').is_file() else p/'v2.1'
+        v=checkpoint_version(p)
+    if v=='2.0.0':p=p/'v2.1'
     return p
+
+def upgrade_v20(folder,dataset,seed,budget,dll,code,batch):
+    source=folder.parent/'search.sqlite3'
+    if not source.is_file():return
+    tmp=folder/'migration.sqlite3.tmp'
+    try:
+        with contextlib.closing(sqlite3.connect(source.resolve().as_uri()+'?mode=ro',uri=True)) as src:
+            row=src.execute("SELECT v FROM meta WHERE k='identity'").fetchone()
+            old=json.loads(row[0]) if row else {}
+            if old.get('version')!='2.0.0':return
+            if old.get('schema')!=2 or old.get('dataset')!=dataset or old.get('seed')!=seed or old.get('initial_budget')!=budget:
+                raise ValueError('2.0 checkpoint dataset/seed/budget mismatch: keep original settings.')
+            if src.execute('PRAGMA quick_check').fetchone()[0]!='ok':raise RuntimeError('Old checkpoint failed SQLite integrity check')
+            with contextlib.closing(sqlite3.connect(tmp)) as dst:
+                src.backup(dst)
+                new=dict(old,version=VERSION,dll=dll,code=code,batch=batch)
+                with dst:
+                    dst.execute("UPDATE meta SET v=? WHERE k='identity'",(json.dumps(new),))
+                    dst.execute("INSERT OR REPLACE INTO meta VALUES(?,?)",('migrated_from',json.dumps(old)))
+                if dst.execute('PRAGMA quick_check').fetchone()[0]!='ok':raise RuntimeError('Migration integrity check failed')
+                dst.execute('PRAGMA journal_mode=DELETE')
+        os.replace(tmp,folder/'search.sqlite3')
+        say('2.0 checkpoint copied to 2.1: exact 48/96k scores, counters and history retained.')
+    finally:
+        if tmp.exists():tmp.unlink()
 
 def run(args):
     folder=project_folder(args.project);folder.mkdir(parents=True,exist_ok=True)
@@ -453,20 +515,20 @@ def run(args):
             try:job.validate()
             finally:job.db.close()
             return
-        start=job.count(0);end=start+args.max_candidates if args.max_candidates else None
+        start=job.screen_count();end=start+args.max_candidates if args.max_candidates else None
         reason='candidate limit or frozen threshold check'
         try:
             while not stop():
-                if end is not None and job.count(0)>=end:break
-                job.choose_coarse(None if end is None else end-job.count(0))
-                current=job.count(0)
+                if end is not None and job.screen_count()>=end:break
+                job.choose_coarse(None if end is None else end-job.screen_count())
+                current=job.screen_count()
                 if current-job.state['last_refine']>=args.refine_every:
                     if not job.refine(stop,args.medium_count,args.native_count):break
                     if args.auto_confirm and job.training_target():
                         result=job.validate()
                         say('Training threshold reached. Frozen independent check: '+('PASS' if result['passes_target'] else 'FAIL'))
                         break
-            if not stop() and args.final_refine and job.count(0)>job.state['last_refine']:
+            if not stop() and args.final_refine and job.screen_count()>job.state['last_refine']:
                 job.refine(stop,args.medium_count,args.native_count)
         except KeyboardInterrupt:
             reason='keyboard interrupt';say('Interrupted; last atomic checkpoint retained.')
@@ -477,10 +539,10 @@ def run(args):
 def parser():
     p=argparse.ArgumentParser()
     p.add_argument('--data',required=True);p.add_argument('--project',required=True)
-    p.add_argument('--threads',type=int,default=6);p.add_argument('--batch',type=int,default=32)
+    p.add_argument('--threads',type=int,default=6);p.add_argument('--batch',type=int,default=128)
     p.add_argument('--seed',type=int,default=20261207);p.add_argument('--initial-budget',type=int,default=1000000)
-    p.add_argument('--refine-every',type=int,default=384)
-    p.add_argument('--medium-count',type=int,default=8);p.add_argument('--native-count',type=int,default=1)
+    p.add_argument('--refine-every',type=int,default=2048)
+    p.add_argument('--medium-count',type=int,default=4);p.add_argument('--native-count',type=int,default=1)
     p.add_argument('--max-candidates',type=int,default=0,help='0 = run indefinitely')
     p.add_argument('--pause-prepared',action='store_true',help=argparse.SUPPRESS)
     p.add_argument('--validate',action='store_true');p.add_argument('--no-auto-confirm',dest='auto_confirm',action='store_false')

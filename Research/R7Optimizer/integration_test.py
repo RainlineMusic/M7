@@ -29,6 +29,12 @@ class SyntheticData:
 
 def test():
     e=Engine(2);d=SyntheticData(e)
+    for fs in (16000,48000,96000):
+        cands=np.array([generate(f,np.random.default_rng(501+f)) for f in range(6)])
+        cond=dict(d.cases(0)[0],fs=fs)
+        full,v=e.evaluate(cands,cond);fitted,w=e.evaluate(cands,cond,fit_only=True)
+        assert np.array_equal(v,w)
+        assert np.array_equal(full[v,49:57],fitted[v,49:57])
     with TemporaryDirectory() as tmp:
         p=Path(tmp)
         with ProjectLock(p):
@@ -50,6 +56,8 @@ def test():
             assert j.state==state and j.count(0)==count and j.state['sequence']==seq
             j.choose_coarse();assert j.count(0)>count
             assert j.db.execute('SELECT COUNT(*) FROM seen WHERE stage=0').fetchone()[0]==j.count(0)
+            assert j.db.execute('SELECT COUNT(*) FROM seen WHERE stage=-1').fetchone()[0]>0
+            assert j.screen_count()>=j.count(0)
             # Catch wrong settings before touching the existing search.
             try:
                 bad=Job(p,e,d,8,17,40);bad.db.close()
@@ -58,6 +66,19 @@ def test():
             assert j.db.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
             j.export();assert (p/'history.json').is_file()
             j.db.close()
+    with TemporaryDirectory() as tmp:
+        p=Path(tmp).resolve();old=p/'search.sqlite3'
+        j=Job(p,e,d,4,17,40);c=canonical(d.c)
+        j.batch_eval(0,0,c[None,:],[key(c)],'known')
+        state=j.get('state');state.pop('screened');identity=j.get('identity');identity['version']='2.0.0'
+        with j.db:j.put('identity',identity);j.put('state',state)
+        j.db.close();original=old.read_bytes()
+        folder=project_folder(p);assert folder==p/'v2.1'
+        j=Job(folder,e,d,8,17,40)
+        assert j.screen_count()==1 and j.count(0)==1
+        assert j.rows(0,0)[0][1]<.2
+        j.choose_coarse();assert j.screen_count()>1
+        j.db.close();assert old.read_bytes()==original
     # The new graph's same two output weights can be recovered from both
     # training repeats, without storing samples in its configuration.
     rng=np.random.default_rng(50);g=generate(5,rng)
@@ -79,7 +100,7 @@ def test():
             conn.execute('INSERT INTO meta VALUES(?,?)',('identity',json.dumps(dict(version='1.0.0',dataset=d.fingerprint))))
             conn.execute('CREATE TABLE elite(stage INT,family INT,score REAL,c BLOB)')
             conn.execute('INSERT INTO elite VALUES(?,?,?,?)',(2,0,.01,d.c[:LEGACY_SIZE].astype('<f4').tobytes()))
-        original=old.read_bytes();folder=project_folder(p);assert folder==p/'v2'
+        original=old.read_bytes();folder=project_folder(p);assert folder==p/'v2.1'
         folder.mkdir();j=Job(folder,e,d,4,17,40)
         assert len(j.legacy[0])==1 and j.count(0)==0
         j.db.close();assert old.read_bytes()==original

@@ -9,6 +9,7 @@
 #include <vector>
 #include <thread>
 #include <mutex>
+#include <memory>
 #include <stdexcept>
 #include <limits>
 
@@ -60,9 +61,8 @@ struct NetConfig {
 struct Evaluator {
     double fs,dspFs;
     int frames, ringCap, ringMask;
-    std::vector<float> ring;
-    std::vector<uint16_t> stamp;
-    uint16_t generation=1;
+    std::unique_ptr<float[]> ring;
+    std::array<int,kRingSlots> written{};
     std::array<int,kRingSlots> pos{};
     std::array<std::array<std::array<float,kMaxLines>,kMaxNetworks>,kSources> lpLow{},lpHigh{};
     std::array<std::array<std::array<float,kDestinations>,kMaxNetworks>,kSources> vlfIn{},vlfOut{};
@@ -96,8 +96,9 @@ struct Evaluator {
 
     explicit Evaluator(double rate,int n):fs(rate),dspFs(rate),frames(n) {
         ringCap=nextPow2(std::max(32,int(std::ceil(fs*.32))+4)); ringMask=ringCap-1;
-        ring.resize(size_t(kRingSlots)*ringCap);
-        stamp.resize(size_t(kRingSlots)*ringCap,0);
+        // Do not zero hundreds of MB for unused delay slots. A slot is
+        // read only after the corresponding sample has been written.
+        ring.reset(new float[size_t(kRingSlots)*ringCap]);
         for(int i=0;i<9;++i) bounds[i]=int(std::lround(kFractions[i]*frames));
         // Keep every diagnostic band below Nyquist during the 8 kHz coarse
         // stage; fixed 6 kHz at that rate creates unstable biquad coefficients.
@@ -114,7 +115,7 @@ struct Evaluator {
     inline float read(int slot,int d)const {
         const int at=(pos[slot]-d)&ringMask;
         const size_t ix=size_t(slot)*ringCap+at;
-        return stamp[ix]==generation?ring[ix]:0.f;
+        return written[slot]==ringCap || (d>0 && d<=written[slot]) ? ring[ix] : 0.f;
     }
     inline float readFrac(int slot,int d,float frac)const {
         if(frac<=1.e-6f)return read(slot,d);
@@ -122,12 +123,12 @@ struct Evaluator {
         return (1.f-frac)*read(slot,d)+frac*read(slot,d+1);
     }
     inline void write(int slot,float x) {
-        const size_t ix=size_t(slot)*ringCap+pos[slot]; ring[ix]=x; stamp[ix]=generation;
+        const size_t ix=size_t(slot)*ringCap+pos[slot]; ring[ix]=x;
+        if(written[slot]<ringCap)++written[slot];
         pos[slot]=(pos[slot]+1)&ringMask;
     }
     void startGeneration() {
-        ++generation;
-        if(generation==0){std::fill(stamp.begin(),stamp.end(),uint16_t(0));generation=1;}
+        written.fill(0);
         pos.fill(0);
         for(auto& src:lpLow)for(auto& n:src)n.fill(0.f);
         for(auto& src:lpHigh)for(auto& n:src)n.fill(0.f);
@@ -528,6 +529,23 @@ struct Evaluator {
         for(int src=0;src<kSources;++src)for(int ch=0;ch<kDestinations;++ch)
             out[src][ch]=upFrom[src][ch]+frac*(upTo[src][ch]-upFrom[src][ch]);
     }
+    void fitOnly(const float* c,const float* target,float* m) {
+        std::fill_n(m,kMetricCount,0.f);
+        if(!configure(c)){std::fill_n(m,kMetricCount,1.e6f);return;}
+        startGeneration();
+        double dot[4]{},power[4]{};
+        for(int i=0;i<frames;++i){
+            float raw[kSources][kDestinations]{};
+            if(i==0){raw[0][0]=1.f;raw[1][1]=1.f;}
+            float out[kSources][kDestinations]{};hostSample(raw,out,i);
+            for(int src=0;src<2;++src)for(int ch=0;ch<2;++ch){
+                const int p=src*2+ch;const float z=out[src][ch];
+                if(!std::isfinite(z)||std::abs(z)>1.e4f){std::fill_n(m,kMetricCount,1.e6f);return;}
+                dot[p]+=double(target[p*frames+i])*z;power[p]+=double(z)*z;
+            }
+        }
+        for(int p=0;p<4;++p){m[49+p]=float(dot[p]);m[53+p]=float(power[p]);}
+    }
     void evaluate(const float* c,const float* target,float* m) {
         std::fill_n(m,kMetricCount,0.f);
         if(!configure(c)){std::fill_n(m,kMetricCount,1.e6f);return;}
@@ -585,7 +603,7 @@ struct Evaluator {
 };
 }
 
-int evaluateBatch(double sampleRate,const float* candidates,const float* target,int frames,int count,float* metrics,int threads) {
+int evaluateBatchImpl(double sampleRate,const float* candidates,const float* target,int frames,int count,float* metrics,int threads,bool fitOnly) {
     if(!candidates||!target||!metrics||sampleRate<8000.||sampleRate>96000.||frames<16||count<1)return 1;
     try {
         std::atomic<int> next{0};std::atomic<bool> failed{false};
@@ -593,7 +611,8 @@ int evaluateBatch(double sampleRate,const float* candidates,const float* target,
             try {
                 Evaluator engine(sampleRate,frames);
                 for(;;){const int i=next.fetch_add(1);if(i>=count||failed.load())break;
-                    engine.evaluate(candidates+size_t(i)*kCandidateSize,target,metrics+size_t(i)*kMetricCount);}
+                    if(fitOnly)engine.fitOnly(candidates+size_t(i)*kCandidateSize,target,metrics+size_t(i)*kMetricCount);
+                    else engine.evaluate(candidates+size_t(i)*kCandidateSize,target,metrics+size_t(i)*kMetricCount);}
             }catch(...){failed=true;}
         };
         const int n=std::max(1,std::min(std::min(threads,16),count));
@@ -603,6 +622,13 @@ int evaluateBatch(double sampleRate,const float* candidates,const float* target,
         worker();for(auto& t:workers)t.join();
         return failed?1:0;
     }catch(...){return 1;}
+}
+
+int evaluateBatch(double sr,const float* c,const float* target,int frames,int count,float* metrics,int threads) {
+    return evaluateBatchImpl(sr,c,target,frames,count,metrics,threads,false);
+}
+int fitBatch(double sr,const float* c,const float* target,int frames,int count,float* metrics,int threads) {
+    return evaluateBatchImpl(sr,c,target,frames,count,metrics,threads,true);
 }
 
 int renderAudio(double sampleRate,const float* candidate,const float* input,int frames,float* output) {
@@ -622,4 +648,8 @@ R7_API int r7_architecture_search_batch(double sampleRate,const float* candidate
 R7_API int r7_architecture_render(double sampleRate,const float* candidate,
                                       const float* inputInterleaved,int frames,float* outputInterleaved){
     return r7search::renderAudio(sampleRate,candidate,inputInterleaved,frames,outputInterleaved);
+}
+
+R7_API int r7_architecture_fit_batch(double sr,const float* c,const float* target,int frames,int count,float* metrics,int threads){
+    return r7search::fitBatch(sr,c,target,frames,count,metrics,threads);
 }
