@@ -18,3 +18,4 @@ Bank/a006.r7ir
 /TECHNICAL_REPORT_RU.md
 /Calibration/*
 !/Calibration/tuning.json
+/legacy-bank/

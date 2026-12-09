@@ -19,8 +19,27 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Reject measured audio assets in product tree
-        run: python -c "import subprocess; p=subprocess.check_output(['git','ls-files'],text=True).splitlines(); assert not any(x.startswith(('Bank/','BankParts/')) or x.lower().endswith(('.r7ir','.wav','.aiff')) for x in p)"
+      - name: Checkout original measured bank
+        uses: actions/checkout@v4
+        with:
+          ref: c4646cc893851a031410adac076b313bae376f4d
+          path: legacy-bank
+          sparse-checkout: |
+            Bank
+            BankParts
+            Tools
+      - name: Restore and verify original bank
+        run: |
+          cmake -P legacy-bank/Tools/restore_bank.cmake
+          python legacy-bank/Tools/verify_bank.py legacy-bank/Bank
+      - name: Set bank path for macOS regression tests
+        if: runner.os == 'macOS'
+        shell: bash
+        run: echo "RAINLINE_R7_BANK=$PWD/legacy-bank/Bank" >> "$GITHUB_ENV"
+      - name: Set bank path for Windows regression tests
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: "Add-Content -Path $env:GITHUB_ENV -Value ('RAINLINE_R7_BANK=' + (Resolve-Path legacy-bank/Bank).Path)"
       - name: Configure macOS universal
         if: runner.os == 'macOS'
         run: cmake -S . -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
@@ -44,14 +63,14 @@ jobs:
         shell: bash
         run: |
           mkdir -p package
-          cp -R build/RainlineR7_artefacts/Release/{AU,VST3,Standalone} README.md Assets/LiberationSans-LICENSE.txt package/
+          cp -R build/RainlineR7_artefacts/Release/{AU,VST3,Standalone} legacy-bank/Bank README.md Assets/LiberationSans-LICENSE.txt package/
           ditto -c -k --sequesterRsrc --keepParent package Rainline-R7-macOS-Universal.zip
       - name: Package Windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory package
-          Copy-Item build/RainlineR7_artefacts/Release/VST3,build/RainlineR7_artefacts/Release/Standalone,README.md,Assets/LiberationSans-LICENSE.txt -Destination package -Recurse
+          Copy-Item build/RainlineR7_artefacts/Release/VST3,build/RainlineR7_artefacts/Release/Standalone,legacy-bank/Bank,README.md,Assets/LiberationSans-LICENSE.txt -Destination package -Recurse
           Compress-Archive -Path package/* -DestinationPath Rainline-R7-Windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:

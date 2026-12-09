@@ -182,6 +182,7 @@ void Engine::prepare(double rate,const Params& initial) {
     for(int i=0;i<4;++i){early[i].prepare(fs,11+i*17);late[i].prepare(fs,101+i*29);}
     for(int i=0;i<2;++i){vlf[i].prepare(fs,251+i*101);predelay[i].prepare(fs*.505f);}
     for(auto& voice:voices)voice.d.prepare(fs*1.12f);
+    if(useModal)modal.prepare(rate);
     setParams(initial);current=wanted;
     update(true);prepared=true;reset();
 }
@@ -191,6 +192,7 @@ void Engine::setParams(const Params& p) noexcept {
 void Engine::reset() noexcept {
     if(!prepared)return;
     current=wanted;update(true);untilControl=0;first=true;motion=1;
+    if(useModal)modal.reset();
     for(auto& n:early)n.reset();
     for(auto& n:late)n.reset();
     for(auto& n:vlf)n.reset();
@@ -208,6 +210,7 @@ void Engine::update(bool immediate) noexcept {
         for(int i=0;i<Count;++i){float d=wanted[i]-current[i];current[i]=std::abs(d)<.0001f?wanted[i]:current[i]+t*d;}
     }
     const auto& p=current;
+    if(useModal)modal.configure(wanted);
     const float size=p[Size],diff=p[Diff]*.1f,dens=p[Dens]*.1f,rt=p[RT];
     const int ep=std::min(30,int(p[ESelect]));const float frac=p[ESelect]-float(ep);
     const auto& a=tuning.earlyProfiles[ep];const auto& b=tuning.earlyProfiles[ep+1];
@@ -286,7 +289,7 @@ void Engine::update(bool immediate) noexcept {
     const float rtCorrection=tuning.rtGainDb[rti]+rtT*(tuning.rtGainDb[rti+1]-tuning.rtGainDb[rti]);
     lGain=level(p[LMix])*tuning.lateGain*std::pow(rt*.5f,-.14f)*db(rtCorrection+tuning.sizeGainDb*(size-12.f)/18.f);
     const float ve=level(p[EMix])*tuning.earlyVlfGain,vl=level(p[LMix])*tuning.lateVlfGain;
-    vGain=db(p[VLF])*std::sqrt(std::max(0.f,ve*ve+vl*vl-tuning.vlfMixCoupling*ve*vl));
+    vGain=useModal?db(p[VLF])*ve:db(p[VLF])*std::sqrt(std::max(0.f,ve*ve+vl*vl-tuning.vlfMixCoupling*ve*vl));
     delayGain=p[DLevel]<=-59.9f?0:db(p[DLevel]);
 }
 void Engine::couple(std::array<float,lines>& a,std::array<float,lines>& b,float angle) noexcept {
@@ -318,13 +321,13 @@ void Engine::process(const float* l,const float* r,int n,float* ol,float* orr,fl
         }
         for(int i=0;i<2;++i)lateIn[i]+=delayGain*extra[i];
         std::array<std::array<float,lines>,4> ef{},lf{};
-        for(int i=0;i<4;++i){early[i].read(ef[i],motion);late[i].read(lf[i],motion);}
+        for(int i=0;i<4;++i){early[i].read(ef[i],motion);if(!useModal)late[i].read(lf[i],motion);}
         couple(ef[0],ef[1],.055f);couple(ef[2],ef[3],.055f);
         couple(lf[0],lf[1],.08f);couple(lf[2],lf[3],.08f);
         float e[2]{},tail[2]{};
         for(int i=0;i<4;++i){
             e[i%2]+=early[i].write(in[i/2],ef[i]);
-            tail[i%2]+=late[i].write(lateIn[i/2],lf[i]);
+            if(!useModal)tail[i%2]+=late[i].write(lateIn[i/2],lf[i]);
         }
         std::array<float,lines> v0{},v1{};vlf[0].read(v0,motion);vlf[1].read(v1,motion);couple(v0,v1,.09f);
         float bass[2]={vlf[0].write(vlfInLP[0].tick((in[0]+in[1])*.70710678f),v0),
@@ -336,8 +339,15 @@ void Engine::process(const float* l,const float* r,int n,float* ol,float* orr,fl
             for(auto& filter:lateRolloff[i])tail[i]=filter.tick(tail[i]);
             bass[i]=vlfHP[i].tick(vlfOutLP[i].tick(bass[i]));
         }
-        ol[s]=outputScale*(eGain*e[0]+lGain*tail[0]+vGain*bass[0]);
-        orr[s]=outputScale*(eGain*e[1]+lGain*tail[1]+vGain*bass[1]);
+        if(useModal){
+            modal.tick(lateIn[0],lateIn[1],tail[0],tail[1],motion);
+            const float g=level(current[LMix]);
+            ol[s]=outputScale*(eGain*e[0]+vGain*bass[0])+g*tail[0];
+            orr[s]=outputScale*(eGain*e[1]+vGain*bass[1])+g*tail[1];
+        }else{
+            ol[s]=outputScale*(eGain*e[0]+lGain*tail[0]+vGain*bass[0]);
+            orr[s]=outputScale*(eGain*e[1]+lGain*tail[1]+vGain*bass[1]);
+        }
     }
 }
 }

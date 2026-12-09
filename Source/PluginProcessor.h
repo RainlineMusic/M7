@@ -1,11 +1,13 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "Engine.h"
+#include "Impulse/Engine.h"
 #include "FactoryPrograms.h"
 #include "ProgramNavigation.h"
 #include <atomic>
 #include <memory>
-class R7Processor final:public juce::AudioProcessor {
+#include <mutex>
+class R7Processor final:public juce::AudioProcessor,private juce::Thread {
 public:
  R7Processor();~R7Processor() override;
  void prepareToPlay(double,int)override;void releaseResources()override;void reset()override;
@@ -30,16 +32,38 @@ public:
  static constexpr int programCount=7+int(std::size(r7::factoryPrograms));
  static const char* programName(int index);
  std::atomic<float> meterL{0},meterR{0};
- // 0=not prepared, 3=algorithmic ready, 4=initialization error.
+ // 0=not prepared, 1=waiting for Impulse edits, 2=building, 3=ready, 4=error.
  std::atomic<int> modelStatus{0};
+ std::atomic<int> editorWidth{1470};
+ std::atomic<int> activeAlgorithm{0};
 private:
  std::atomic<int> currentProgram{0};
  std::array<std::atomic<int>,r7::banks.size()> rememberedPrograms{};
  std::array<std::atomic<float>*,r7::Count> param{};
  std::atomic<float>* inGain{};std::atomic<float>* wet{};std::atomic<float>* power{};std::atomic<float>* motion{};
- std::unique_ptr<r7::Engine> engine;
+ struct Prepared {
+  int mode=0; r7::Params params{};
+  std::unique_ptr<r7::Engine> algorithm;
+  std::unique_ptr<r7imp::MotionEngine> impulse;
+  void process(const r7::Params&,const float*,const float*,int,float*,float*,float) noexcept;
+  void reset() noexcept {if(algorithm)algorithm->reset();if(impulse)impulse->reset();}
+ };
+ std::unique_ptr<Prepared> prepareEngine(int,const r7::Params&);
+ void run() override;
+ int requestedMode() const noexcept {return int(algorithmMode->load(std::memory_order_relaxed));}
+ std::atomic<float>* algorithmMode{};
+ Prepared* active=nullptr; Prepared* old=nullptr;
+ std::atomic<Prepared*> pending{nullptr},retired{nullptr};
+ int fadeRemaining=0,fadeLength=1;
+ // Initialized before starting the loader; only read by that loader.
+ int initialRequestMode=0;
+ r7::Params initialRequestParams{};
+ // Kernel preparation is shared by the worker and offline rendering only.
+ std::mutex impulseBankMutex;
+ std::unique_ptr<r7imp::Bank> impulseBank;
+ std::filesystem::path impulseBankPath;
  double fs=96000;int block=512;
- juce::AudioBuffer<float> dry,input,newWet;
+ juce::AudioBuffer<float> dry,input,newWet,oldWet;
  juce::SmoothedValue<float> gainSm,wetSm,onSm;
  juce::CriticalSection regLock;std::array<juce::ValueTree,4> regs;
  JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(R7Processor)

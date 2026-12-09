@@ -1,6 +1,7 @@
 #pragma once
 #include "Model.h"
 #include "Calibration.h"
+#include "ModalLate.h"
 #include <array>
 #include <vector>
 #include <cstddef>
@@ -10,7 +11,7 @@ namespace r7 {
 // No JUCE, impulse assets, convolution or file IO in this engine.
 class Engine final {
 public:
-    explicit Engine(const calibration::Tuning& t = {}) : tuning(t) {}
+    explicit Engine(const calibration::Tuning& t = {}, bool newLate=false) : tuning(t), useModal(newLate) {}
     void prepare(double sampleRate, const Params& initial);
     void reset() noexcept;
     void setParams(const Params&) noexcept;
@@ -81,6 +82,7 @@ private:
     std::array<Biquad,2> earlyRolloff;
     std::array<std::array<Biquad,3>,2> lateRolloff;
     calibration::Tuning tuning;
+    bool useModal=false; ModalLate modal;
     Params wanted=defaults(),current=defaults();
     float fs=48000, outputScale=1, eGain=0,lGain=0,vGain=0,delayGain=0,motion=1;
     int untilControl=0;

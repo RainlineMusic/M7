@@ -3,6 +3,7 @@
 #include <iostream>
 #include <cmath>
 #include <iomanip>
+#include <cstdlib>
 static void check(bool result,const char* msg){if(!result)throw std::runtime_error(msg);}
 int main(int argc,char** argv){
  try{
@@ -133,6 +134,27 @@ int main(int argc,char** argv){
   juce::AudioBuffer<float> b(2,4096);b.clear();p.processBlock(b,m);b.clear();b.setSample(0,0,.5f);b.setSample(1,0,-.3f);p.processBlock(b,m);
   check(std::abs(b.getSample(0,0)-.5f)<1e-6&&std::abs(b.getSample(1,0)+.3f)<1e-6,"bypass failed");
   p2.setCurrentProgram(17);p2.getStateInformation(state);p.setStateInformation(state.getData(),int(state.getSize()));check(p.getCurrentProgram()==17,"program ID after session restore");
+  // Actual System menu selection, persistence and editor recreation.
+  press("system");press("next");press("next"); // from Display Level to Algorithm
+  press("encoder",juce::KeyPress::upKey);check(int(p.value("algorithm"))==0,"algorithm committed before Enter");
+  press("enter");check(int(p.value("algorithm"))==1,"New selection failed");
+  ed->setSize(1250,144);const int savedWidth=ed->getWidth();ed.reset();ed.reset(p.createEditor());
+  check(ed->getWidth()==savedWidth,"editor size lost on reopen");
+  juce::MemoryBlock modeState;p.getStateInformation(modeState);R7Processor modeRestored;
+  modeRestored.setStateInformation(modeState.getData(),int(modeState.getSize()));
+  check(int(modeRestored.value("algorithm"))==1&&modeRestored.editorWidth.load()==savedWidth,"mode/size state restore");
+  // Offline mode switch must be immediate; each mode must generate finite wet output.
+  p.setValue("power",1);p.setValue("wet",100);p.setValue("motion",0);p.setCurrentProgram(1);
+  p.releaseResources();
+  for(int mode=0;mode<3;++mode){
+   if(mode==2&&std::getenv("RAINLINE_R7_BANK")==nullptr)continue;
+   p.setValue("algorithm",float(mode));p.prepareToPlay(96000,256);
+   check(p.modelStatus.load()==3&&p.activeAlgorithm.load()==mode,"mode preparation failed");
+   double e=0;juce::AudioBuffer<float> chunk(2,256);juce::MidiBuffer mi;
+   for(int k=0;k<48;++k){chunk.clear();if(k==0)chunk.setSample(0,0,.5f);p.processBlock(chunk,mi);
+    for(int c=0;c<2;++c)for(int j=0;j<256;++j){const float v=chunk.getSample(c,j);check(std::isfinite(v),"non-finite mode output");e+=double(v)*v;}}
+   check(e>1e-9&&e<10,"invalid mode energy");p.releaseResources();
+  }
   ed.reset();p.releaseResources();std::cout<<"PASS processor state, algorithmic routing/reset, editor construction and bypass\n";
   return 0;
  }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}
