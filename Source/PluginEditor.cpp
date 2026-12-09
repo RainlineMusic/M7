@@ -189,6 +189,7 @@ bool PanelControl::keyPressed(const juce::KeyPress& k){
  if(press&&k==juce::KeyPress::returnKey){press();return true;}return false;
 }
 R7Editor::R7Editor(R7Processor& proc):AudioProcessorEditor(proc),p(proc){
+ const int width=juce::jlimit(980,1960,p.editorWidth.load());
  applyTheme(selectedTheme());
  if(auto xml=juce::XmlDocument::parse(juce::String::fromUTF8(R7Artwork::silkscreen_svg,R7Artwork::silkscreen_svgSize)))labels=juce::Drawable::createFromSVG(*xml);
  auto lightSvg=juce::String::fromUTF8(R7Artwork::silkscreen_svg,R7Artwork::silkscreen_svgSize).replace("#d9d9d4","#343538").replace("#dadbd6","#343538");
@@ -204,7 +205,8 @@ R7Editor::R7Editor(R7Processor& proc):AudioProcessorEditor(proc),p(proc){
  control("edit",1149,163.8f,51,30);control("enter",1215,163.8f,51,30);
  for(int i=0;i<4;++i)control(("favorite"+std::to_string(i+1)).c_str(),1344.f+85.f*i,67.4f,51,30);
  control("mix",1674,150.6f,54,54,true);control("power",1760,81.1f,54,54);
- const int width=p.editorWidth.load();setSize(width,juce::roundToInt(width*225./1960.));startTimerHz(25);
+ setSize(width,juce::roundToInt(width*225./1960.));
+ restoringSize=false;resized();startTimerHz(25);
 }
 void R7Editor::applyTheme(int index){
  index=juce::jlimit(0,3,index);
@@ -233,7 +235,7 @@ void R7Editor::control(const char* name,float x,float y,float w,float h,bool rot
  addAndMakeVisible(*zone);zones.push_back({std::move(zone),{x-w*.5f,y-h*.5f,w,h}});
 }
 void R7Editor::resized(){
- if(getWidth()>=980&&getWidth()<=1960)p.editorWidth.store(getWidth());
+ if(!restoringSize&&getWidth()>=980&&getWidth()<=1960)p.editorWidth.store(getWidth());
  float sx=getWidth()/1960.f,sy=getHeight()/225.f;
  for(auto& z:zones)z.zone->setBounds(juce::Rectangle<float>(z.logical.getX()*sx,z.logical.getY()*sy,z.logical.getWidth()*sx,z.logical.getHeight()*sy).toNearestInt());
 }

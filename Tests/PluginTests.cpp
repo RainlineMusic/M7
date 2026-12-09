@@ -138,11 +138,19 @@ int main(int argc,char** argv){
   press("system");press("next");press("next"); // from Display Level to Algorithm
   press("encoder",juce::KeyPress::upKey);check(int(p.value("algorithm"))==0,"algorithm committed before Enter");
   press("enter");check(int(p.value("algorithm"))==1,"New selection failed");
-  ed->setSize(1250,144);const int savedWidth=ed->getWidth();ed.reset();ed.reset(p.createEditor());
-  check(ed->getWidth()==savedWidth,"editor size lost on reopen");
+  for(int width:{980,1960,1470,1250}){
+   ed->setSize(width,juce::roundToInt(width*225./1960.));
+   check(p.editorWidth.load()==width,"editor size not recorded");
+   ed.reset();ed.reset(p.createEditor());
+   check(ed->getWidth()==width&&p.editorWidth.load()==width,"editor size lost on reopen");
+   auto* display=ed->findChildWithID("display");check(display&&!display->getBounds().isEmpty(),"editor controls not laid out");
+  }
+  const int savedWidth=ed->getWidth();
   juce::MemoryBlock modeState;p.getStateInformation(modeState);R7Processor modeRestored;
   modeRestored.setStateInformation(modeState.getData(),int(modeState.getSize()));
   check(int(modeRestored.value("algorithm"))==1&&modeRestored.editorWidth.load()==savedWidth,"mode/size state restore");
+  {std::unique_ptr<juce::AudioProcessorEditor> restoredEditor(modeRestored.createEditor());
+   check(restoredEditor->getWidth()==savedWidth,"restored session editor size lost");}
   // Offline mode switch must be immediate; each mode must generate finite wet output.
   p.setValue("power",1);p.setValue("wet",100);p.setValue("motion",0);p.setCurrentProgram(1);
   p.releaseResources();

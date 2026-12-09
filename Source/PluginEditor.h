@@ -38,6 +38,8 @@ private:
  void control(const char* name,float x,float y,float w,float h,bool rotary=false);
  R7Processor& p;juce::Image plate;std::unique_ptr<juce::Drawable> labels,lightLabels;
  std::vector<UI> zones;
+ // JUCE constrains the empty editor to its minimum size during construction.
+ bool restoringSize=true;
  Mode mode=Mode::program;int edit=0,system=0,slot=0,displayPending=3,algorithmPending=0,theme=-1;
  int browsedProgram=0,lastObservedProgram=0;
  juce::Component::SafePointer<juce::CallOutBox> presetCallout;
