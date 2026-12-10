@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(RainlineR7 VERSION 0.5.0 LANGUAGES C CXX)
+project(RainlineR7 VERSION 0.5.1 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 option(R7_DSP_ONLY "Build standalone standard C++ DSP tools without JUCE" OFF)
@@ -47,6 +47,13 @@ target_include_directories(R7PluginTests PRIVATE $<TARGET_PROPERTY:juce::juce_au
 target_compile_definitions(R7PluginTests PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
 target_link_libraries(R7PluginTests PRIVATE RainlineR7 R7DSP)
 add_test(NAME R7ProcessorSmoke COMMAND R7PluginTests)
+# Compare the new Impulse path with the frozen v0.5.0 engine, including the
+# measured bank when available. No reference DSP is included in the plugin.
+add_executable(R7ImpulseTests Tests/ImpulseTests.cpp Tests/ImpulseReference.cpp)
+target_include_directories(R7ImpulseTests PRIVATE $<TARGET_PROPERTY:juce::juce_dsp,INTERFACE_INCLUDE_DIRECTORIES>)
+target_compile_definitions(R7ImpulseTests PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(R7ImpulseTests PRIVATE RainlineR7 R7DSP)
+add_test(NAME R7ImpulseRegression COMMAND R7ImpulseTests)
 juce_add_console_app(R7FormatSmoke PRODUCT_NAME "R7 Format Smoke")
 target_sources(R7FormatSmoke PRIVATE Tests/FormatSmoke.cpp)
 target_compile_definitions(R7FormatSmoke PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
