@@ -81,6 +81,26 @@ int main(){
     std::cout<<fs<<" Hz input "<<side<<" energy "<<measured<<" block invariant\n";
    }
   }
+  // Modal processing tiles must retain exact sample ordering across host
+  // buffer sizes, including non-power-of-two fragments and 2048 frames.
+  for(int rate:{48000,96000}){
+   const int frames=rate/4;Field in{std::vector<float>(frames),std::vector<float>(frames)};
+   std::mt19937 prng(73);for(auto& c:in)for(auto& x:c)x=(float(prng()%20001)/10000.f-1.f)*.1f;
+   auto renderModal=[&](int block){
+    Engine dsp(calibration::Tuning{},true);auto settings=factoryPrograms[10].params;dsp.prepare(rate,settings);
+    Field out{std::vector<float>(frames),std::vector<float>(frames)};
+    for(int pos=0;pos<frames;){
+     if(pos==frames/2){settings[RT]=8.f;dsp.setParams(settings);}
+     const int end=pos<frames/2?frames/2:frames;
+     const int len=std::min(block,end-pos);
+     dsp.process(in[0].data()+pos,in[1].data()+pos,len,out[0].data()+pos,out[1].data()+pos,pos<frames/2?1.f:0.f);pos+=len;
+    }
+    return out;
+   };
+   const auto small=renderModal(127),large=renderModal(2048);
+   require(energy(small)>1e-8&&difference(small,large)==0,"modal tile or automation depends on buffer length");
+  }
+  std::cout<<"PASS modal 127/2048 sample block invariance with parameter and Motion changes\n";
   // Deep Stone: compare isolated late-field high/mid balance against a broad
   // tolerance around the legacy reference. This detects the prior HF collapse.
   const auto found=std::find_if(std::begin(factoryPrograms),std::end(factoryPrograms),

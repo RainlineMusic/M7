@@ -20,20 +20,27 @@ __attribute__((target("avx2,fma"),noinline))
 #elif defined(_MSC_VER)
 __declspec(noinline)
 #endif
-void stepAvx(int n,const double* pr,const double* pi,double* ar,double* ai,double* br,double* bi,const float* const* w,double x,double y,double& a,double& b) noexcept {
- auto aa=_mm256_setzero_pd(),bb=aa,xx=_mm256_set1_pd(x),yy=_mm256_set1_pd(y);
- for(int k=0;k<n;k+=4){
-  auto p=_mm256_loadu_pd(pr+k),q=_mm256_loadu_pd(pi+k),ar0=_mm256_loadu_pd(ar+k),ai0=_mm256_loadu_pd(ai+k),br0=_mm256_loadu_pd(br+k),bi0=_mm256_loadu_pd(bi+k);
-  auto u=_mm256_fnmadd_pd(ai0,q,_mm256_fmadd_pd(ar0,p,xx)),v=_mm256_fmadd_pd(ai0,p,_mm256_mul_pd(ar0,q));
-  auto z=_mm256_fnmadd_pd(bi0,q,_mm256_fmadd_pd(br0,p,yy)),t=_mm256_fmadd_pd(bi0,p,_mm256_mul_pd(br0,q));
+void stepAvx(int modes,int n,const double* pr,const double* pi,double* ar,double* ai,double* br,double* bi,const double* const* w,const double* x,const double* y,float* outL,float* outR) noexcept {
+ // Cache each pole and both complex states in registers for a full time tile.
+ // Accumulate vector lanes in exactly the same mode order as the old loop.
+ alignas(32) double sumsL[64][4]{},sumsR[64][4]{};
+ for(int k=0;k<modes;k+=4){
+  const auto p=_mm256_loadu_pd(pr+k),q=_mm256_loadu_pd(pi+k);
+  auto u=_mm256_loadu_pd(ar+k),v=_mm256_loadu_pd(ai+k),z=_mm256_loadu_pd(br+k),t=_mm256_loadu_pd(bi+k);
+  const auto w0=_mm256_loadu_pd(w[0]+k),w1=_mm256_loadu_pd(w[1]+k),w2=_mm256_loadu_pd(w[2]+k),w3=_mm256_loadu_pd(w[3]+k);
+  // Right-channel weights remain L1-resident memory operands to avoid register spills.
+  for(int s=0;s<n;++s){
+   const auto xx=_mm256_broadcast_sd(x+s),yy=_mm256_broadcast_sd(y+s);
+   const auto nu=_mm256_fnmadd_pd(v,q,_mm256_fmadd_pd(u,p,xx)),nv=_mm256_fmadd_pd(v,p,_mm256_mul_pd(u,q));
+   const auto nz=_mm256_fnmadd_pd(t,q,_mm256_fmadd_pd(z,p,yy)),nt=_mm256_fmadd_pd(t,p,_mm256_mul_pd(z,q));
+   u=nu;v=nv;z=nz;t=nt;
+   auto oa=_mm256_mul_pd(w0,u);oa=_mm256_fnmadd_pd(w1,v,oa);oa=_mm256_fmadd_pd(w2,z,oa);oa=_mm256_fnmadd_pd(w3,t,oa);
+   auto ob=_mm256_mul_pd(_mm256_loadu_pd(w[4]+k),u);ob=_mm256_fnmadd_pd(_mm256_loadu_pd(w[5]+k),v,ob);ob=_mm256_fmadd_pd(_mm256_loadu_pd(w[6]+k),z,ob);ob=_mm256_fnmadd_pd(_mm256_loadu_pd(w[7]+k),t,ob);
+   _mm256_store_pd(sumsL[s],_mm256_add_pd(_mm256_load_pd(sumsL[s]),oa));_mm256_store_pd(sumsR[s],_mm256_add_pd(_mm256_load_pd(sumsR[s]),ob));
+  }
   _mm256_storeu_pd(ar+k,u);_mm256_storeu_pd(ai+k,v);_mm256_storeu_pd(br+k,z);_mm256_storeu_pd(bi+k,t);
-  auto oa=_mm256_fmadd_pd(_mm256_cvtps_pd(_mm_loadu_ps(w[0]+k)),u,_mm256_setzero_pd());
-  oa=_mm256_fnmadd_pd(_mm256_cvtps_pd(_mm_loadu_ps(w[1]+k)),v,oa);oa=_mm256_fmadd_pd(_mm256_cvtps_pd(_mm_loadu_ps(w[2]+k)),z,oa);oa=_mm256_fnmadd_pd(_mm256_cvtps_pd(_mm_loadu_ps(w[3]+k)),t,oa);
-  auto ob=_mm256_fmadd_pd(_mm256_cvtps_pd(_mm_loadu_ps(w[4]+k)),u,_mm256_setzero_pd());
-  ob=_mm256_fnmadd_pd(_mm256_cvtps_pd(_mm_loadu_ps(w[5]+k)),v,ob);ob=_mm256_fmadd_pd(_mm256_cvtps_pd(_mm_loadu_ps(w[6]+k)),z,ob);ob=_mm256_fnmadd_pd(_mm256_cvtps_pd(_mm_loadu_ps(w[7]+k)),t,ob);
-  aa=_mm256_add_pd(aa,oa);bb=_mm256_add_pd(bb,ob);
  }
- double v[4];_mm256_storeu_pd(v,aa);a=v[0]+v[1]+v[2]+v[3];_mm256_storeu_pd(v,bb);b=v[0]+v[1]+v[2]+v[3];
+ for(int s=0;s<n;++s){auto* a=sumsL[s];auto* b=sumsR[s];outL[s]=float(a[0]+a[1]+a[2]+a[3]);outR[s]=float(b[0]+b[1]+b[2]+b[3]);}
 }
 bool hasAvx() noexcept {
 #ifdef _MSC_VER
@@ -44,15 +51,15 @@ bool hasAvx() noexcept {
 }
 #endif
 #if defined(__aarch64__) || defined(__arm64__) || defined(_M_ARM64)
-void stepNeon(int n,const double* pr,const double* pi,double* ar,double* ai,double* br,double* bi,const float* const* w,double x,double y,double& a,double& b) noexcept {
+void stepNeon(int n,const double* pr,const double* pi,double* ar,double* ai,double* br,double* bi,const double* const* w,double x,double y,double& a,double& b) noexcept {
  auto aa=vdupq_n_f64(0),bb=aa,xx=vdupq_n_f64(x),yy=vdupq_n_f64(y);
  for(int k=0;k<n;k+=2){
   auto p=vld1q_f64(pr+k),q=vld1q_f64(pi+k),ar0=vld1q_f64(ar+k),ai0=vld1q_f64(ai+k),br0=vld1q_f64(br+k),bi0=vld1q_f64(bi+k);
   auto u=vfmsq_f64(vfmaq_f64(xx,ar0,p),ai0,q),v=vfmaq_f64(vmulq_f64(ar0,q),ai0,p);
   auto z=vfmsq_f64(vfmaq_f64(yy,br0,p),bi0,q),t=vfmaq_f64(vmulq_f64(br0,q),bi0,p);
   vst1q_f64(ar+k,u);vst1q_f64(ai+k,v);vst1q_f64(br+k,z);vst1q_f64(bi+k,t);
-  auto oa=vfmaq_f64(vdupq_n_f64(0),vcvt_f64_f32(vld1_f32(w[0]+k)),u);oa=vfmsq_f64(oa,vcvt_f64_f32(vld1_f32(w[1]+k)),v);oa=vfmaq_f64(oa,vcvt_f64_f32(vld1_f32(w[2]+k)),z);oa=vfmsq_f64(oa,vcvt_f64_f32(vld1_f32(w[3]+k)),t);
-  auto ob=vfmaq_f64(vdupq_n_f64(0),vcvt_f64_f32(vld1_f32(w[4]+k)),u);ob=vfmsq_f64(ob,vcvt_f64_f32(vld1_f32(w[5]+k)),v);ob=vfmaq_f64(ob,vcvt_f64_f32(vld1_f32(w[6]+k)),z);ob=vfmsq_f64(ob,vcvt_f64_f32(vld1_f32(w[7]+k)),t);
+  auto oa=vfmaq_f64(vdupq_n_f64(0),vld1q_f64(w[0]+k),u);oa=vfmsq_f64(oa,vld1q_f64(w[1]+k),v);oa=vfmaq_f64(oa,vld1q_f64(w[2]+k),z);oa=vfmsq_f64(oa,vld1q_f64(w[3]+k),t);
+  auto ob=vfmaq_f64(vdupq_n_f64(0),vld1q_f64(w[4]+k),u);ob=vfmsq_f64(ob,vld1q_f64(w[5]+k),v);ob=vfmaq_f64(ob,vld1q_f64(w[6]+k),z);ob=vfmsq_f64(ob,vld1q_f64(w[7]+k),t);
   aa=vaddq_f64(aa,oa);bb=vaddq_f64(bb,ob);
  }
  a=vaddvq_f64(aa);b=vaddvq_f64(bb);
@@ -89,21 +96,26 @@ void ModalLate::configure(const Params& p) noexcept {
  }
 }
 void ModalLate::reset() noexcept {for(auto* a:{&ar,&ai,&br,&bi})std::fill(a->begin(),a->end(),0.);for(auto& a:onset)std::fill(a.begin(),a.end(),0.f);pos=0;phase=0;}
-void ModalLate::tick(float l,float r,float& outL,float& outR,float motion) noexcept {
- // Fractional excitation delay modulation; zero modulation preserves the fitted response exactly.
- const int n=int(onset[0].size());double x=0,y=0;
- if(mod>0&&motion!=0){const double d=std::clamp(double(delay)+motion*mod*fs*std::sin(phase),1.,double(n-2));const int di=int(d);const double frac=d-di;const int i=(pos+n-di)%n,j=(i+n-1)%n;x=(1-frac)*onset[0][i]+frac*onset[0][j];y=(1-frac)*onset[1][i]+frac*onset[1][j];}
- else {const int i=(pos+n-delay)%n;x=onset[0][i];y=onset[1][i];}
- phase+=2*piValue*.37/fs;if(phase>=2*piValue)phase-=2*piValue;
- onset[0][pos]=l;onset[1][pos]=r;if(++pos==n)pos=0;
- double a=0,b=0;
+void ModalLate::process(const float* l,const float* r,const float* motion,int count,float* outL,float* outR) noexcept {
+ // Coefficients are constant within each <=64-sample control tile.
+ double x[64]{},y[64]{};const int n=int(onset[0].size());
+ for(int s=0;s<count;++s){
+  if(mod>0&&motion[s]!=0){const double d=std::clamp(double(delay)+motion[s]*mod*fs*std::sin(phase),1.,double(n-2));const int di=int(d);const double frac=d-di;const int i=(pos+n-di)%n,j=(i+n-1)%n;x[s]=(1-frac)*onset[0][i]+frac*onset[0][j];y[s]=(1-frac)*onset[1][i]+frac*onset[1][j];}
+  else {const int i=(pos+n-delay)%n;x[s]=onset[0][i];y[s]=onset[1][i];}
+  phase+=2*piValue*.37/fs;if(phase>=2*piValue)phase-=2*piValue;
+  onset[0][pos]=std::isfinite(l[s])?l[s]:0.f;onset[1][pos]=std::isfinite(r[s])?r[s]:0.f;if(++pos==n)pos=0;
+ }
 #if defined(__x86_64__) || defined(_M_X64)
  static const bool avx=hasAvx();
- if(avx){stepAvx(active,pr.data(),pi.data(),ar.data(),ai.data(),br.data(),bi.data(),weightPointers.data(),x,y,a,b);outL=float(a);outR=float(b);return;}
-#elif defined(__aarch64__) || defined(__arm64__) || defined(_M_ARM64)
- {stepNeon(active,pr.data(),pi.data(),ar.data(),ai.data(),br.data(),bi.data(),weightPointers.data(),x,y,a,b);outL=float(a);outR=float(b);return;}
+ if(avx){stepAvx(active,count,pr.data(),pi.data(),ar.data(),ai.data(),br.data(),bi.data(),weightPointers.data(),x,y,outL,outR);return;}
 #endif
- for(int k=0;k<active;++k){const double u=ar[k]*pr[k]-ai[k]*pi[k]+x,v=ar[k]*pi[k]+ai[k]*pr[k];const double z=br[k]*pr[k]-bi[k]*pi[k]+y,t=br[k]*pi[k]+bi[k]*pr[k];ar[k]=u;ai[k]=v;br[k]=z;bi[k]=t;a+=weights[0][k]*u-weights[1][k]*v+weights[2][k]*z-weights[3][k]*t;b+=weights[4][k]*u-weights[5][k]*v+weights[6][k]*z-weights[7][k]*t;}
- outL=float(a);outR=float(b);
+ for(int s=0;s<count;++s){double a=0,b=0;
+#if defined(__aarch64__) || defined(__arm64__) || defined(_M_ARM64)
+  stepNeon(active,pr.data(),pi.data(),ar.data(),ai.data(),br.data(),bi.data(),weightPointers.data(),x[s],y[s],a,b);
+#else
+  for(int k=0;k<active;++k){const double u=ar[k]*pr[k]-ai[k]*pi[k]+x[s],v=ar[k]*pi[k]+ai[k]*pr[k];const double z=br[k]*pr[k]-bi[k]*pi[k]+y[s],t=br[k]*pi[k]+bi[k]*pr[k];ar[k]=u;ai[k]=v;br[k]=z;bi[k]=t;a+=weights[0][k]*u-weights[1][k]*v+weights[2][k]*z-weights[3][k]*t;b+=weights[4][k]*u-weights[5][k]*v+weights[6][k]*z-weights[7][k]*t;}
+#endif
+  outL[s]=float(a);outR[s]=float(b);
+ }
 }
 }

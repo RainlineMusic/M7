@@ -308,15 +308,14 @@ void Engine::process(const float* l,const float* r,int n,float* ol,float* orr,fl
     if(useModal){
         if(first){current=wanted;modal.configure(current);motion=motionEnabled;first=false;}
         const float mStep=1/(fs*.025f);
-        for(int s=0;s<n;++s){
+        for(int s=0;s<n;){
             if(untilControl<=0){if(current!=wanted)update(false);untilControl=controlPeriod;}
-            --untilControl;
-            motion+=limit(motionEnabled-motion,-mStep,mStep);
-            float a=0,b=0;modal.tick(std::isfinite(l[s])?l[s]:0.f,std::isfinite(r[s])?r[s]:0.f,a,b,motion);
-            // The fitted modal response is anchored at the hardware's 20/20
-            // balance. Scale its whole field by the mean of the selected path.
+            const int count=std::min(n-s,untilControl);float moving[controlPeriod];
+            for(int j=0;j<count;++j){motion+=limit(motionEnabled-motion,-mStep,mStep);moving[j]=motion;}
+            modal.process(l+s,r+s,moving,count,ol+s,orr+s);
             const float mixGain=.5f*(level(earlyMixLevel(current[Mix]))+level(reverbMixLevel(current[Mix])));
-            ol[s]=a*mixGain;orr[s]=b*mixGain;
+            for(int j=0;j<count;++j){ol[s+j]*=mixGain;orr[s+j]*=mixGain;}
+            s+=count;untilControl-=count;
         }
         return;
     }

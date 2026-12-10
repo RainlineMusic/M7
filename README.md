@@ -1,4 +1,4 @@
-# R7 Verb 0.5.1
+# R7 Verb 0.5.2
 
 Rainline Music stereo reverb plugin. The editor follows the R7 hardware-style panel.
 
@@ -6,8 +6,8 @@ Rainline Music stereo reverb plugin. The editor follows the R7 hardware-style pa
 
 The System menu selects one of two modes:
 
-- **Impulse** (default): plays the measured bank and rebuilds after 400 ms without parameter edits. The previous wet engine stays active during rebuild and crossfades to the completed result. In 0.5.1, the True Stereo convolution shares input FFTs across its coherent and Motion paths and spreads tail FFT work across audio blocks. No kernel truncation, gain normalisation, added latency, or change to the Motion envelope.
-- **Algorithmic Beta**: the recursive modal DSP engine. It does not load or play impulse responses.
+- **Impulse** (default): plays the measured bank and rebuilds after 400 ms without parameter edits. The previous wet engine stays active during rebuild and crossfades to the completed result. In 0.5.1, the True Stereo convolution shares input FFTs across its coherent and Motion paths and spreads tail FFT work across audio blocks. 0.5.2 uses native PFFFT SIMD spectra on Windows/Linux and supports head partitions up to 2048 samples. No kernel truncation, gain normalisation, added latency, or change to the Motion envelope.
+- **Algorithmic Beta**: the recursive modal DSP engine. It does not load or play impulse responses. On x86-64 with AVX2/FMA, the same double-precision modal recurrence now processes time tiles to reuse states in CPU registers.
 
 If the default Impulse mode cannot find a bank, the display reports **Impulse Error / No bank found** and the plugin passes the input through. Select Algorithmic Beta to use the algorithmic engine without a bank.
 

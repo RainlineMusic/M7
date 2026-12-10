@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <cstring>
+#include <pffft.h>
 namespace r7imp {
 namespace {
 using Vec=std::vector<float>;
@@ -26,17 +27,19 @@ Channels resample(const Kernel& h,double fs){
  return result;
 }
 struct Spectra {
- int bins,stride;
- Vec data;
- Spectra(int count,int p):bins(p+1),stride(2*(p+1)),data(size_t(count)*stride,0.f){}
- float* at(int i){return data.data()+size_t(i)*stride;}
- const float* at(int i)const{return data.data()+size_t(i)*stride;}
+ int stride,count; Vec data;
+ Spectra(int countIn,int p):stride((2*(p+1)+15)&~15),count(countIn),data(size_t(count)*stride+16,0.f){}
+ float* at(int i){return const_cast<float*>(static_cast<const Spectra&>(*this).at(i));}
+ const float* at(int i)const{auto a=reinterpret_cast<uintptr_t>(data.data());return reinterpret_cast<const float*>((a+63)&~uintptr_t(63))+size_t(i)*stride;}
  void clear(){std::fill(data.begin(),data.end(),0.f);}
+ void copyFrom(const Spectra& from){for(int i=0;i<count;++i)std::copy_n(from.at(i),stride,at(i));}
 };
 struct Stage {
  const int p,parts,outputs,bins;
  const int initialPhase;
  juce::dsp::FFT fft;
+ std::unique_ptr<PFFFT_Setup,decltype(&pffft_destroy_setup)> fast{nullptr,pffft_destroy_setup};
+ std::unique_ptr<float,decltype(&pffft_aligned_free)> fastTime{nullptr,pffft_aligned_free},fastWork{nullptr,pffft_aligned_free};
  Spectra ir,history,accum,work;
  Vec scratch;
  std::array<Vec,2> input;
@@ -51,9 +54,14 @@ struct Stage {
  ir(parts*outputs*2,p),history(parts*2,p),accum(outputs,p),work(outputs,p),scratch(4*p,0.f),nonzero(parts*2,0),activeRoute(parts*outputs*2,0){
   pos=initialPhase;
 #if !JUCE_MAC && !JUCE_IOS
+  // Native un-ordered SIMD spectra avoid the split/interleave passes and
+  // JUCE generic FFT on Windows. Small unsupported transforms keep JUCE.
+  if(p>=16){fast.reset(pffft_new_setup(2*p,PFFFT_REAL));if(fast){fastTime.reset(static_cast<float*>(pffft_aligned_malloc(size_t(2*p)*sizeof(float))));fastWork.reset(static_cast<float*>(pffft_aligned_malloc(size_t(2*p)*sizeof(float))));if(!fastTime||!fastWork)throw std::bad_alloc();}}
+#endif
+#if !JUCE_MAC && !JUCE_IOS
   // JUCE fallback real FFT allocates scratch for 32768-point transforms.
   // Use its allocation-free complex transform with owned scratch instead.
-  if(p>=16384){complexIn.resize(2*p);complexOut.resize(2*p);}
+  if(!fast&&p>=16384){complexIn.resize(2*p);complexOut.resize(2*p);}
 #endif
   for(auto& c:input)c.resize(p);
   for(int o=0;o<outputs;++o)overlap[o].resize(p);
@@ -69,6 +77,7 @@ struct Stage {
   }
  }
  void forward(float* dest)noexcept{
+  if(fast){std::copy_n(scratch.data(),2*p,fastTime.get());pffft_transform(fast.get(),fastTime.get(),dest,fastWork.get(),PFFFT_FORWARD);return;}
   if(!complexIn.empty()){
    for(int i=0;i<2*p;++i)complexIn[i]={scratch[i],0.f};
    fft.perform(complexIn.data(),complexOut.data(),false);
@@ -78,6 +87,7 @@ struct Stage {
   for(int i=0;i<bins;++i){dest[i]=scratch[2*i];dest[bins+i]=scratch[2*i+1];}
  }
  void inverse(const float* src)noexcept{
+  if(fast){pffft_transform(fast.get(),src,fastTime.get(),fastWork.get(),PFFFT_BACKWARD);F::multiply(scratch.data(),fastTime.get(),1.f/float(2*p),2*p);return;}
   if(!complexIn.empty()){
    complexIn[0]={src[0],0.f};complexIn[p]={src[p],0.f};
    for(int i=1;i<p;++i){complexIn[i]={src[i],src[bins+i]};complexIn[2*p-i]=std::conj(complexIn[i]);}
@@ -90,6 +100,7 @@ struct Stage {
   fft.performRealOnlyInverseTransform(scratch.data());
  }
  void multiply(float* y,const float* x,const float* h)noexcept{
+  if(fast){pffft_zconvolve_accumulate(fast.get(),x,h,y,1.f);return;}
   F::addWithMultiply(y,x,h,bins);F::subtractWithMultiply(y,x+bins,h+bins,bins);
   F::addWithMultiply(y+bins,x,h+bins,bins);F::addWithMultiply(y+bins,x+bins,h,bins);
  }
@@ -129,7 +140,7 @@ struct Stage {
  void processHead(const float* l,const float* r,int n,Channels& output)noexcept{
   if(pos==0){accum.clear();any=false;if(parts>1)addPartition(accum,1,write);}
   capture(l,r,n);transformInput();
-  const bool previous=any;std::copy(accum.data.begin(),accum.data.end(),work.data.begin());
+  const bool previous=any;work.copyFrom(accum);
   addPartition(work,0,write);
   for(int o=0;o<outputs;++o){
    if(any)inverse(work.at(o));else std::fill_n(scratch.data(),2*p,0.f);
@@ -175,7 +186,7 @@ class MotionEngine::Matrix {
 public:
  const int block,outputs;
  Matrix(const Kernel& coherent,const Kernel& fluctuation,double fs,int maxBlock)
- :block(std::min(256,juce::nextPowerOfTwo(std::max(1,maxBlock)))),outputs(hasMotion(fluctuation)?4:2){
+ :block(std::min(2048,juce::nextPowerOfTwo(std::max(1,maxBlock)))),outputs(hasMotion(fluctuation)?4:2){
   if(!coherent.size()||!std::isfinite(fs)||fs<=0)throw std::runtime_error("Invalid engine parameters");
   const auto h=resample(coherent,fs),m=outputs==4?resample(fluctuation,fs):Channels{};
   const size_t length=std::max(h[0].size(),m[0].size());

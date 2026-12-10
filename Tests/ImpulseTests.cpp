@@ -51,8 +51,8 @@ int main(int argc,char** argv){try{
  checkRouting();
  r7imp::Kernel h,m;h.resize(120123);m.resize(31235);std::mt19937 rng(432);std::uniform_real_distribution<float> dist(-1,1);for(int c=0;c<4;++c){for(size_t i=0;i<h.size();++i)h.ch[c][i]=dist(rng)*.002f*exp(-double(i)/25000);for(size_t i=0;i<m.size();++i)m.ch[c][i]=dist(rng)*.0005f*exp(-double(i)/8000);}
  for(int fs:{44100,48000,96000,192000})compare(h,m,fs,128,fs*2,"synthetic",true,true);
- for(int b:{64,128,256,512,1024})compare(h,m,48000,b,96000,"synthetic",false,false);
- if(const char* bankPath=argc>1?argv[1]:std::getenv("RAINLINE_R7_BANK")){r7imp::Bank bank(bankPath);auto p=r7::defaults();for(int rt:{2,8,30}){p[r7::RT]=float(rt);auto a=bank.build(p),b=bank.build(p,true);std::string n="Base RT"+std::to_string(rt);compare(a.ir,b.ir,96000,128,96000*(rt==30?8:4),n.c_str(),false,false);}auto gold=r7::factoryPrograms[10].params;auto a=bank.build(gold),b=bank.build(gold,true);for(int block:{64,128,256,512})compare(a.ir,b.ir,48000,block,48000*5,"Gold Hall",false,false);
+ for(int b:{64,128,256,512,1024,2048})compare(h,m,48000,b,96000,"synthetic",false,false);
+ if(const char* bankPath=argc>1?argv[1]:std::getenv("RAINLINE_R7_BANK")){r7imp::Bank bank(bankPath);auto p=r7::defaults();for(int rt:{2,8,30}){p[r7::RT]=float(rt);auto a=bank.build(p),b=bank.build(p,true);std::string n="Base RT"+std::to_string(rt);compare(a.ir,b.ir,96000,128,96000*(rt==30?8:4),n.c_str(),false,false);}auto gold=r7::factoryPrograms[10].params;auto a=bank.build(gold),b=bank.build(gold,true);for(int block:{64,128,256,512,2048})compare(a.ir,b.ir,48000,block,48000*5,"Gold Hall",false,false);compare(a.ir,b.ir,96000,2048,96000*5,"Gold Hall",false,false);
   // Optional private dry signal for local null tests. Never bundled in CI.
   if(argc>2){juce::WavAudioFormat wav;for(int file=2;file<argc;++file){
    std::unique_ptr<juce::AudioFormatReader> reader(wav.createReaderFor(new juce::FileInputStream(juce::File::getCurrentWorkingDirectory().getChildFile(juce::String::fromUTF8(argv[file]))),true));
