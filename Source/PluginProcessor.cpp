@@ -11,10 +11,14 @@ static constexpr const char* registerType="R7Register";
 namespace {
 struct SharedPreferences {
  juce::CriticalSection lock;
- juce::PropertiesFile file;
+ static juce::PropertiesFile::Options options(){juce::PropertiesFile::Options o;o.applicationName="R7 Verb";o.folderName="Rainline Music";o.filenameSuffix="settings";o.osxLibrarySubFolder="Application Support";o.millisecondsBeforeSaving=-1;return o;}
+ juce::StringPairArray cached;
  std::atomic<int> width{1470},theme{0},display{3},algorithm{1},motion{1};
  std::array<std::atomic<int>,4> favorites{};
- SharedPreferences():file([]{juce::PropertiesFile::Options o;o.applicationName="R7 Verb";o.folderName="Rainline Music";o.filenameSuffix="settings";o.osxLibrarySubFolder="Application Support";return o;}()){
+ // Keep only plain data at DLL scope. PropertiesFile owns a Timer and
+ // ChangeBroadcaster, which must be destroyed before the JUCE module shuts down.
+ SharedPreferences(){
+  juce::PropertiesFile file(options());cached=file.getAllProperties();
   width.store(juce::jlimit(980,1960,file.getIntValue("windowWidth",1470)));
   theme.store(juce::jlimit(0,3,file.getIntValue("theme",0)));
   display.store(juce::jlimit(0,4,file.getIntValue("displayLevel",3)));
@@ -23,9 +27,9 @@ struct SharedPreferences {
   const int defaults[4]={17,44,89,121};
   for(int i=0;i<4;++i){const int n=file.getIntValue("favorite"+juce::String(i),defaults[i]);favorites[size_t(i)].store(n>=0&&n<R7Processor::programCount?n:defaults[i]);}
  }
- void set(const juce::String& key,int v){juce::ScopedLock guard(lock);file.setValue(key,v);file.saveIfNeeded();}
- juce::String get(const juce::String& key){juce::ScopedLock guard(lock);return file.getValue(key);}
- void setText(const juce::String& key,const juce::String& v){juce::ScopedLock guard(lock);file.setValue(key,v);file.saveIfNeeded();}
+ void set(const juce::String& key,int v){setText(key,juce::String(v));}
+ juce::String get(const juce::String& key){juce::ScopedLock guard(lock);return cached.getValue(key,{});}
+ void setText(const juce::String& key,const juce::String& v){juce::ScopedLock guard(lock);cached.set(key,v);juce::PropertiesFile file(options());file.setValue(key,v);file.saveIfNeeded();}
 };
 SharedPreferences& shared(){static SharedPreferences prefs;return prefs;}
 juce::NormalisableRange<float> exactRange(r7::Param p){

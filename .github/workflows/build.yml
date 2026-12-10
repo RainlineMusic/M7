@@ -8,15 +8,15 @@ permissions:
 
 jobs:
   build:
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: macos-15
-            label: macOS-Universal
-          - os: windows-2022
-            label: Windows-x64
+        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[windows-only]') && '[{"os":"windows-2022","label":"Windows-x64"}]' || '[{"os":"macos-15","label":"macOS-Universal"},{"os":"windows-2022","label":"Windows-x64"}]') }}
     runs-on: ${{ matrix.os }}
+    concurrency:
+      group: r7-${{ github.ref }}-${{ matrix.label }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
       - name: Checkout original measured bank
@@ -49,7 +49,8 @@ jobs:
       - name: Build plug-ins, standalone and regression tools
         run: cmake --build build --config Release --parallel 3
       - name: Exercise DSP, processor, factory recall and VST3 load
-        run: ctest --test-dir build -C Release --output-on-failure
+        timeout-minutes: 5
+        run: ctest --test-dir build -C Release --verbose --timeout 90
       - name: Validate Audio Unit
         if: runner.os == 'macOS'
         shell: bash
