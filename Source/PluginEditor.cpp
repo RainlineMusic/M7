@@ -77,6 +77,7 @@ class PresetBrowser final : public juce::Component {
     } look;
     BrowserButton close{"Close"};
     std::function<void(int)> selectProgram;
+    std::function<void(int)> recallProgram;
     std::function<void(int,int)> setFavorite;
     std::function<int(int)> remembered;
     int bank=0,active=0,preview=0;
@@ -111,12 +112,13 @@ class PresetBrowser final : public juce::Component {
         if(row<0||row>=span.count)return;
         preview=span.first+row;
         if(selectProgram)selectProgram(preview);
+        if(recallProgram)recallProgram(preview);
         presetList.repaint();
         const bool empty=preview>=r7::userBankFirst&&R7Processor::programName(preview)=="(Empty)";
-        description.setText(empty?"Empty user slot. Store a preset first.":"Selected: "+R7Processor::programName(preview)+". Press Reg to recall.",juce::dontSendNotification);
+        description.setText(empty?"Empty user slot. Store a preset first.":"Loaded: "+R7Processor::programName(preview)+".",juce::dontSendNotification);
     }
 public:
-    PresetBrowser(int selected,int running,std::function<void(int)> fn,std::function<void(int,int)> favoriteFn,std::function<int(int)> bankMemory,int lightLevel):selectProgram(std::move(fn)),setFavorite(std::move(favoriteFn)),remembered(std::move(bankMemory)),bank(r7::bankForProgram(selected)),active(running),preview(selected),brightness(lightLevel) {
+    PresetBrowser(int selected,int running,std::function<void(int)> fn,std::function<void(int)> recallFn,std::function<void(int,int)> favoriteFn,std::function<int(int)> bankMemory,int lightLevel):selectProgram(std::move(fn)),recallProgram(std::move(recallFn)),setFavorite(std::move(favoriteFn)),remembered(std::move(bankMemory)),bank(r7::bankForProgram(selected)),active(running),preview(selected),brightness(lightLevel) {
         enclosure=juce::ImageCache::getFromMemory(R7Artwork::browser_jpg,R7Artwork::browser_jpgSize);
         setOpaque(true);
         heading.setText("Preset browser",juce::dontSendNotification);
@@ -371,6 +373,7 @@ std::unique_ptr<juce::Component> R7Editor::createPresetBrowserContent(){
  syncProgram();
  return std::make_unique<PresetBrowser>(browsedProgram,p.getCurrentProgram(),
     [safe=juce::Component::SafePointer<R7Editor>(this)](int program){if(safe!=nullptr){safe->browsedProgram=program;safe->p.rememberProgram(program);safe->repaint();}},
+    [safe=juce::Component::SafePointer<R7Editor>(this)](int program){if(safe!=nullptr){safe->loadBrowsedProgram(program);if(safe->presetCallout!=nullptr)safe->presetCallout->dismiss();}},
     [](int program,int slot){R7Processor::setFavoritePreset(slot,program);},
     [safe=juce::Component::SafePointer<R7Editor>(this)](int bank){return safe!=nullptr?safe->p.bankSelection(bank):r7::banks[size_t(bank)].first;},R7Processor::sharedDisplayLevel());
 }

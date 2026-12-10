@@ -58,8 +58,10 @@ int main(){
    const auto& b=banks[static_cast<size_t>(i)];
    require(stepPreset(b.first,-1)==b.first+b.count-1,"preset previous wrap");
    require(stepPreset(b.first+b.count-1,1)==b.first,"preset next wrap");
-   require(stepBank(b.first,1)==banks[static_cast<size_t>((i+1)%int(banks.size()))].first,"next bank");
-   require(stepBank(b.first,-1)==banks[static_cast<size_t>((i+int(banks.size())-1)%int(banks.size()))].first,"prev bank");
+   const int arrowPosition=(i==6||i==7)?0:i+1; // Lab, then the six factory banks; User is browser-only.
+   const auto arrowBank=[](int position){return position==0?banks[6].first:banks[static_cast<size_t>(position-1)].first;};
+   require(stepBank(b.first,1)==arrowBank((arrowPosition+1)%7),"next bank");
+   require(stepBank(b.first,-1)==arrowBank((arrowPosition+6)%7),"prev bank");
   }
   for(const auto& preset:factoryPrograms)for(int k=0;k<Count;++k)
    require(std::abs(snapParamValue(Param(k),preset.params[k])-preset.params[k])<.001f,"factory preset contains a value absent from the SysEx table");
