@@ -14,7 +14,8 @@ private:
  struct Mode {double hz,decay;std::array<double,8> residue;};
  std::vector<Mode> modes;
  std::vector<double> pr,pi,ar,ai,br,bi;
- std::array<std::vector<double>,8> weights;
+ std::array<std::vector<float>,8> weights;
+ std::array<const float*,8> weightPointers{};
  std::array<std::vector<float>,2> onset;
  double fs=96000, phase=0, mod=0;int pos=0,delay=648,active=0;
  Params last{};bool configured=false;

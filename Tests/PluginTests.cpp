@@ -8,8 +8,10 @@ static void check(bool result,const char* msg){if(!result)throw std::runtime_err
 int main(int argc,char** argv){
  try{
   juce::ScopedJuceInitialiser_GUI gui;
+  R7Processor::setSharedAlgorithm(0);
+  R7Processor::setSharedMotion(0);
   R7Processor p;p.setNonRealtime(true);
-  for(int index=7;index<p.getNumPrograms();++index){
+  for(int index=r7::labPrograms;index<r7::userBankFirst;++index){
    p.setCurrentProgram(index);auto actual=p.parameters();const auto& preset=r7::factoryPrograms[index-7];
    for(int j=0;j<r7::Count;++j) if(std::abs(actual[j]-preset.params[j])>.004f)
      throw std::runtime_error(std::string("Rounded factory value: ")+preset.name+" / "+r7::descriptors[j].id);
@@ -17,14 +19,14 @@ int main(int argc,char** argv){
   }
   std::cout<<"Verified "<<std::size(r7::factoryPrograms)<<" factory programs through host API\n";
   p.setCurrentProgram(0);
-  p.setValue("motion",0);p.prepareToPlay(96000,256);
+  p.setValue("motion",0);p.setValue("algorithm",0);p.prepareToPlay(96000,256);
   check(p.modelStatus.load()==3&&p.getLatencySamples()==0,"Processor failed to initialize algorithmic engine");
   if(argc>1){std::unique_ptr<juce::AudioProcessorEditor> editor(p.createEditor());
    auto image=editor->createComponentSnapshot(editor->getLocalBounds(),true,1.0f);juce::File file(juce::String::fromUTF8(argv[1]));file.deleteFile();
    if(auto stream=file.createOutputStream()){juce::PNGImageFormat png;check(png.writeImageToStream(image,*stream),"editor PNG failed");}
   }
   auto testImpulse=[&](const r7::Params& params){
-   r7::Engine e;e.prepare(96000,params);
+   r7::Engine e(r7::calibration::Tuning{},true);e.prepare(96000,params);
    double error=0,norm=0;juce::MidiBuffer midi;constexpr int length=96000;
    for(int pos=0;pos<length;){
     int n=std::min(177,length-pos);juce::AudioBuffer<float> buf(2,n);buf.clear();
@@ -39,13 +41,14 @@ int main(int argc,char** argv){
    check(norm>1e-8&&db<-85,"Routing or state error");
   };
   testImpulse(r7::defaults());
-  p.setValue("emix",0);p.reset();auto q=r7::defaults();q[r7::EMix]=0;testImpulse(q);
+  p.setValue("mix",0);p.reset();auto q=r7::defaults();q[r7::Mix]=0;testImpulse(q);
   p.setValue("rt",8);p.setValue("size",24);p.saveRegister(1);
   p.setValue("rt",2);p.setValue("size",12);p.recallRegister(1);
   check(std::abs(p.value("rt")-8)<.02f&&std::abs(p.value("size")-24)<.01f,"register restore");
+  p.setValue("input",3.5f);p.setValue("wet",64.3f);
   juce::MemoryBlock state;p.getStateInformation(state);R7Processor p2;p2.setStateInformation(state.getData(),int(state.getSize()));
-  check(std::abs(p2.value("rt")-8)<.02&&std::abs(p2.value("size")-24)<.01,"session state restore");
-  p2.recallRegister(1);check(std::abs(p2.value("rt")-8)<.02,"saved register");
+  check(std::abs(p2.value("rt")-8)<.02&&std::abs(p2.value("size")-24)<.01&&std::abs(p2.value("input")-3.5f)<.01f&&std::abs(p2.value("wet")-64.3f)<.01f,"per-instance session state restore");
+  p2.recallRegister(1);check(std::abs(p2.value("rt")-8)<.02&&std::abs(p2.value("input"))<.01f&&std::abs(p2.value("wet")-100)<.01f,"saved register");
   std::unique_ptr<juce::AudioProcessorEditor> ed(p.createEditor());check(ed&&ed->getWidth()>0,"editor missing");
   // Simulate the actual panel controls through keyboard activation. Browsing
   // does not change the host program until ENTER is pressed.
@@ -116,7 +119,7 @@ int main(int argc,char** argv){
   auto browser=dynamic_cast<R7Editor*>(ed.get())->createPresetBrowserContent();
   auto* bl=dynamic_cast<juce::ListBox*>(browser->findChildWithID("preset-banks"));
   auto* ps=dynamic_cast<juce::ListBox*>(browser->findChildWithID("preset-programs"));
-  check(bl&&ps&&bl->getListBoxModel()->getNumRows()==7,"browser bank list");
+  check(bl&&ps&&bl->getListBoxModel()->getNumRows()==8,"browser bank list");
   check(!bl->keyPressed(juce::KeyPress(juce::KeyPress::spaceKey)) && !ps->keyPressed(juce::KeyPress(juce::KeyPress::spaceKey)), "browser list consumed space");
   check(!bl->getMouseClickGrabsKeyboardFocus() && !ps->getMouseClickGrabsKeyboardFocus(), "browser list mouse click grabs focus");
   bl->selectRow(1);check(ps->getListBoxModel()->getNumRows()==pl.count,"browser did not change preset bank");
@@ -154,15 +157,30 @@ int main(int argc,char** argv){
   // Offline mode switch must be immediate; each mode must generate finite wet output.
   p.setValue("power",1);p.setValue("wet",100);p.setValue("motion",0);p.setCurrentProgram(1);
   p.releaseResources();
-  for(int mode=0;mode<3;++mode){
-   if(mode==2&&std::getenv("RAINLINE_R7_BANK")==nullptr)continue;
-   p.setValue("algorithm",float(mode));p.prepareToPlay(96000,256);
+  for(int mode=0;mode<2;++mode){
+   if(mode==1&&std::getenv("RAINLINE_R7_BANK")==nullptr)continue;
+   R7Processor::setSharedAlgorithm(mode);p.setValue("algorithm",float(mode));p.prepareToPlay(96000,256);
    check(p.modelStatus.load()==3&&p.activeAlgorithm.load()==mode,"mode preparation failed");
    double e=0;juce::AudioBuffer<float> chunk(2,256);juce::MidiBuffer mi;
    for(int k=0;k<48;++k){chunk.clear();if(k==0)chunk.setSample(0,0,.5f);p.processBlock(chunk,mi);
     for(int c=0;c<2;++c)for(int j=0;j<256;++j){const float v=chunk.getSample(c,j);check(std::isfinite(v),"non-finite mode output");e+=double(v)*v;}}
    check(e>1e-9&&e<10,"invalid mode energy");p.releaseResources();
   }
+  if(std::getenv("RAINLINE_R7_BANK")==nullptr){
+   R7Processor::setSharedAlgorithm(1);p.setValue("algorithm",1);p.prepareToPlay(96000,256);
+   check(p.modelStatus.load()==4&&p.activeAlgorithm.load()==-1,"missing impulse bank did not fail explicitly");
+   R7Processor::setSharedAlgorithm(0);p.setValue("algorithm",0);p.prepareToPlay(96000,256);
+  }
+  p.setValue("rt",3.2f);p.setValue("input",3.5f);p.setValue("wet",63.5f);
+  const int savedUser=p.storeCurrentUserPreset("R7 CHECK");
+  check(savedUser>=r7::userBankFirst&&R7Processor::programName(savedUser)=="R7 CHECK","User bank store/name");
+  auto user=p.getUserPreset(savedUser-r7::userBankFirst);
+  check(user.valid&&std::abs(user.params[r7::RT]-3.2f)<.001f,"User bank parameter persistence");
+  R7Processor p3;check(R7Processor::programName(savedUser)=="R7 CHECK","User bank shared between instances");
+  check(R7Processor::favoritePreset(0)==17&&R7Processor::favoritePreset(1)==44&&R7Processor::favoritePreset(2)==89&&R7Processor::favoritePreset(3)==121,"factory quick preset defaults");
+  R7Processor::setSharedTheme(2);R7Processor::setSharedDisplayLevel(3);R7Processor::setSharedMotion(1);R7Processor::setSharedWindowWidth(1470);
+  check(R7Processor::sharedTheme()==2&&R7Processor::sharedDisplayLevel()==3&&R7Processor::sharedMotion()==1&&R7Processor::sharedWindowWidth()==1470,"global UI settings between instances");
+  R7Processor::setSharedTheme(0);R7Processor::setSharedMotion(0);
   ed.reset();p.releaseResources();std::cout<<"PASS processor state, algorithmic routing/reset, editor construction and bypass\n";
   return 0;
  }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}

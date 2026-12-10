@@ -1,28 +1,35 @@
-# R7 Verb 0.4.0
+# R7 Verb 0.5.0
 
-Rainline Music stereo reverb plugin. The interface is based on the theme-enabled branch.
+Rainline Music stereo reverb plugin. The editor follows the R7 hardware-style panel.
 
-## Algorithm selection
+## Engine modes
 
-Open System, use the arrows to find Algorithm, turn Adjust and press Enter.
+The System menu selects one of two modes:
 
-- Old: the original v0.3.1 algorithmic DSP.
-- New: an experimental recursive modal algorithm. The preset controls use provisional mappings; performance and sound may vary by preset and sample rate.
-- Impulse: the original v0.1.1 bank-based convolution engine.
+- **Impulse** (default): plays the measured bank and rebuilds after 400 ms without parameter edits. The previous wet engine stays active during rebuild and crossfades to the completed result.
+- **New**: the recursive modal DSP engine. It does not load or play impulse responses.
 
-The selected mode and editor size are retained in the DAW session. Preset recall retains the selected mode.
+If the default Impulse mode cannot find a bank, the display reports **Impulse Error / No bank found** and the plugin passes the input through. Select New to use the algorithmic engine without a bank.
 
-Impulse recalculates the final parameter setting after 400 ms of inactivity. The previous wet engine continues playing while the worker prepares the new one. A 50 ms crossfade applies the completed setting. Decoded anchor caching is bounded to 32 MiB per instance. Offline rendering uses the requested setting synchronously.
+The System menu also contains Field Motion, Display Level, Theme, Algorithm, and Model Status. The selected display level, theme, engine mode, motion setting, editor width, and four quick-preset assignments are shared by all instances and stored in the user's application settings. Input Gain, Wet Mix, and reverb parameters are stored per instance in the DAW project.
+
+## Presets
+
+The preset browser contains the six factory banks, the Lab bank, and a 50-slot User bank. Clicking a preset selects it; **Reg** opens a recall confirmation. **Store** saves the current settings into User. Enter a name in the popup or leave it blank to use the next `User Preset N` name. Right-click a preset in the browser to assign it to one of the four persistent quick-preset buttons.
+
+The Early/Reverb Mix control follows the device's 41 positions and displays the pair, from `0/20` through `20/20` to `20/0`.
+
+Hardware parameter controls snap to decoded discrete SysEx steps (including crossover, rolloff, predelay, reverb-time, and multiplier tables); unsupported in-between values are not shown as editable hardware settings.
 
 ## Impulse bank installation
 
-Use the Bank folder included in the build archive. Copy it to:
+Copy the `Bank` folder from the release archive to:
 
 - Windows: `%APPDATA%/Rainline/R7/Bank`
 - macOS: `~/Library/Application Support/Rainline/R7/Bank`
 
-Alternatively set `RAINLINE_R7_BANK` to the Bank directory. Old and New do not require the bank. A missing Bank is reported in System / Model status.
+Alternatively set `RAINLINE_R7_BANK` to the Bank directory. The New mode does not require the bank.
 
 ## Build
 
-Use CMake and JUCE, as configured in CMakeLists.txt. The GitHub Actions workflow builds Windows x64 and macOS universal packages and retrieves the existing bank from the original repository revision. Build artifacts are available on the workflow run page.
+Use CMake and JUCE, as configured in `CMakeLists.txt`. GitHub Actions builds Windows x64 and macOS universal packages, runs the DSP/processor regression suite, and packages the measured bank with the release artifact. Build artifacts are available on the workflow run page.

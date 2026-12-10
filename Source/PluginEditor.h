@@ -26,10 +26,11 @@ public:
 private:
  void timerCallback()override;
  void applyTheme(int);
- enum class Mode{program,edit,system,reg,store};
+ enum class Mode{program,edit,system,recall,store};
  void action(const juce::String&);
  void turn(int);void select(int);void display(juce::Graphics&);
  void showPresetBrowser();
+ void showNameEditor();
  void syncProgram();
  void loadBrowsedProgram(int);
  std::pair<juce::String,juce::String> lines()const;
@@ -43,6 +44,8 @@ private:
  Mode mode=Mode::program;int edit=0,system=0,slot=0,displayPending=3,algorithmPending=0,theme=-1;
  int browsedProgram=0,lastObservedProgram=0;
  juce::Component::SafePointer<juce::CallOutBox> presetCallout;
+ juce::Component::SafePointer<juce::CallOutBox> nameCallout;
+ juce::String saveName;
  double overlayUntil=0;juce::String overlayParameter;float meterL=0,meterR=0;
  void showValue(const char* parameter);
  JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(R7Editor)

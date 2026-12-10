@@ -1,5 +1,6 @@
 #include "Engine.h"
 #include "Calibration.h"
+#include "HardwareParameters.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -179,20 +180,24 @@ float Engine::Network::write(float x,std::array<float,lines>& field) noexcept {
 void Engine::prepare(double rate,const Params& initial) {
     if(!std::isfinite(rate)||rate<8000||rate>384000)throw std::invalid_argument("Unsupported sample rate");
     fs=float(rate);outputScale=std::sqrt(fs/96000.f);prepared=false;
+    setParams(initial);current=wanted;
+    if(useModal){
+        // The modal model is a complete measured late field. Do not allocate
+        // or run the unused FDN, early, VLF, EQ, and delay networks in this mode.
+        modal.prepare(rate);modal.configure(current);prepared=true;reset();return;
+    }
     for(int i=0;i<4;++i){early[i].prepare(fs,11+i*17);late[i].prepare(fs,101+i*29);}
     for(int i=0;i<2;++i){vlf[i].prepare(fs,251+i*101);predelay[i].prepare(fs*.505f);}
     for(auto& voice:voices)voice.d.prepare(fs*1.12f);
-    if(useModal)modal.prepare(rate);
-    setParams(initial);current=wanted;
     update(true);prepared=true;reset();
 }
 void Engine::setParams(const Params& p) noexcept {
-    for(int i=0;i<Count;++i)wanted[i]=std::isfinite(p[i])?limit(p[i],descriptors[i].min,descriptors[i].max):descriptors[i].initial;
+    for(int i=0;i<Count;++i)wanted[i]=snapParamValue(Param(i),p[i]);
 }
 void Engine::reset() noexcept {
     if(!prepared)return;
     current=wanted;update(true);untilControl=0;first=true;motion=1;
-    if(useModal)modal.reset();
+    if(useModal){modal.configure(current);modal.reset();return;}
     for(auto& n:early)n.reset();
     for(auto& n:late)n.reset();
     for(auto& n:vlf)n.reset();
@@ -210,7 +215,7 @@ void Engine::update(bool immediate) noexcept {
         for(int i=0;i<Count;++i){float d=wanted[i]-current[i];current[i]=std::abs(d)<.0001f?wanted[i]:current[i]+t*d;}
     }
     const auto& p=current;
-    if(useModal)modal.configure(wanted);
+    if(useModal){modal.configure(current);return;}
     const float size=p[Size],diff=p[Diff]*.1f,dens=p[Dens]*.1f,rt=p[RT];
     const int ep=std::min(30,int(p[ESelect]));const float frac=p[ESelect]-float(ep);
     const auto& a=tuning.earlyProfiles[ep];const auto& b=tuning.earlyProfiles[ep+1];
@@ -282,13 +287,13 @@ void Engine::update(bool immediate) noexcept {
         v.depth=p[DMod]<-.5f?0:fs*.001f*(.08f+.12f*(p[DMod]+1))*(.6f+.4f*randomUnit(91u+i*53u));
         v.inc=twoPi*(.17f+.037f*i+.016f*std::max(0.f,p[DMod]))/fs;
     }
-    eGain=level(p[EMix])*lerp(a.gain,b.gain);
+    eGain=level(earlyMixLevel(p[Mix]))*lerp(a.gain,b.gain);
     const float rtPoints[]={.2f,.5f,2.f,8.f,30.f};
     int rti=0;while(rti<3&&rt>rtPoints[rti+1])++rti;
     const float rtT=std::log(rt/rtPoints[rti])/std::log(rtPoints[rti+1]/rtPoints[rti]);
     const float rtCorrection=tuning.rtGainDb[rti]+rtT*(tuning.rtGainDb[rti+1]-tuning.rtGainDb[rti]);
-    lGain=level(p[LMix])*tuning.lateGain*std::pow(rt*.5f,-.14f)*db(rtCorrection+tuning.sizeGainDb*(size-12.f)/18.f);
-    const float ve=level(p[EMix])*tuning.earlyVlfGain,vl=level(p[LMix])*tuning.lateVlfGain;
+    lGain=level(reverbMixLevel(p[Mix]))*tuning.lateGain*std::pow(rt*.5f,-.14f)*db(rtCorrection+tuning.sizeGainDb*(size-12.f)/18.f);
+    const float ve=level(earlyMixLevel(p[Mix]))*tuning.earlyVlfGain,vl=level(reverbMixLevel(p[Mix]))*tuning.lateVlfGain;
     vGain=useModal?db(p[VLF])*ve:db(p[VLF])*std::sqrt(std::max(0.f,ve*ve+vl*vl-tuning.vlfMixCoupling*ve*vl));
     delayGain=p[DLevel]<=-59.9f?0:db(p[DLevel]);
 }
@@ -300,6 +305,21 @@ void Engine::couple(std::array<float,lines>& a,std::array<float,lines>& b,float 
 void Engine::process(const float* l,const float* r,int n,float* ol,float* orr,float motionEnabled) noexcept {
     if(!prepared){std::fill_n(ol,n,0.f);std::fill_n(orr,n,0.f);return;}
     motionEnabled=limit(motionEnabled,0,1);
+    if(useModal){
+        if(first){current=wanted;modal.configure(current);motion=motionEnabled;first=false;}
+        const float mStep=1/(fs*.025f);
+        for(int s=0;s<n;++s){
+            if(untilControl<=0){if(current!=wanted)update(false);untilControl=controlPeriod;}
+            --untilControl;
+            motion+=limit(motionEnabled-motion,-mStep,mStep);
+            float a=0,b=0;modal.tick(std::isfinite(l[s])?l[s]:0.f,std::isfinite(r[s])?r[s]:0.f,a,b,motion);
+            // The fitted modal response is anchored at the hardware's 20/20
+            // balance. Scale its whole field by the mean of the selected path.
+            const float mixGain=.5f*(level(earlyMixLevel(current[Mix]))+level(reverbMixLevel(current[Mix])));
+            ol[s]=a*mixGain;orr[s]=b*mixGain;
+        }
+        return;
+    }
     if(first){current=wanted;update(true);motion=motionEnabled;first=false;}
     const float mStep=1/(fs*.025f);
     for(int s=0;s<n;++s){
@@ -339,15 +359,8 @@ void Engine::process(const float* l,const float* r,int n,float* ol,float* orr,fl
             for(auto& filter:lateRolloff[i])tail[i]=filter.tick(tail[i]);
             bass[i]=vlfHP[i].tick(vlfOutLP[i].tick(bass[i]));
         }
-        if(useModal){
-            modal.tick(lateIn[0],lateIn[1],tail[0],tail[1],motion);
-            const float g=level(current[LMix]);
-            ol[s]=outputScale*(eGain*e[0]+vGain*bass[0])+g*tail[0];
-            orr[s]=outputScale*(eGain*e[1]+vGain*bass[1])+g*tail[1];
-        }else{
-            ol[s]=outputScale*(eGain*e[0]+lGain*tail[0]+vGain*bass[0]);
-            orr[s]=outputScale*(eGain*e[1]+lGain*tail[1]+vGain*bass[1]);
-        }
+        ol[s]=outputScale*(eGain*e[0]+lGain*tail[0]+vGain*bass[0]);
+        orr[s]=outputScale*(eGain*e[1]+lGain*tail[1]+vGain*bass[1]);
     }
 }
 }

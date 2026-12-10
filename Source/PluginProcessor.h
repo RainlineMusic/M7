@@ -9,6 +9,7 @@
 #include <mutex>
 class R7Processor final:public juce::AudioProcessor,private juce::Thread {
 public:
+ struct UserPreset {bool valid=false;juce::String name; r7::Params params=r7::defaults();};
  R7Processor();~R7Processor() override;
  void prepareToPlay(double,int)override;void releaseResources()override;void reset()override;
  void processBlock(juce::AudioBuffer<float>&,juce::MidiBuffer&)override;
@@ -27,10 +28,18 @@ public:
  void setValue(const char*,float);
  float value(const char*)const;
  void loadProgram(int);void saveRegister(int);void recallRegister(int);
+ int storeCurrentUserPreset(const juce::String&);
+ UserPreset getUserPreset(int slot) const;
+ static int sharedWindowWidth();static void setSharedWindowWidth(int);
+ static int sharedTheme();static void setSharedTheme(int);
+ static int sharedDisplayLevel();static void setSharedDisplayLevel(int);
+ static int sharedAlgorithm();static void setSharedAlgorithm(int);
+ static int sharedMotion();static void setSharedMotion(int);
+ static int favoritePreset(int slot);static void setFavoritePreset(int slot,int program);
+ static juce::String programName(int index);
  int bankSelection(int bank) const noexcept;
  void rememberProgram(int program) noexcept;
- static constexpr int programCount=7+int(std::size(r7::factoryPrograms));
- static const char* programName(int index);
+ static constexpr int programCount=r7::totalPrograms;
  std::atomic<float> meterL{0},meterR{0};
  // 0=not prepared, 1=waiting for Impulse edits, 2=building, 3=ready, 4=error.
  std::atomic<int> modelStatus{0};
@@ -50,7 +59,7 @@ private:
  };
  std::unique_ptr<Prepared> prepareEngine(int,const r7::Params&);
  void run() override;
- int requestedMode() const noexcept {return int(algorithmMode->load(std::memory_order_relaxed));}
+ int requestedMode() const noexcept {return sharedAlgorithm();}
  std::atomic<float>* algorithmMode{};
  Prepared* active=nullptr; Prepared* old=nullptr;
  std::atomic<Prepared*> pending{nullptr},retired{nullptr};

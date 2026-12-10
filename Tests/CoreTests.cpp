@@ -1,5 +1,6 @@
 #include "../Source/Engine.h"
 #include "../Source/FactoryPrograms.h"
+#include "../Source/HardwareParameters.h"
 #include "../Source/ProgramNavigation.h"
 #include <algorithm>
 #include <chrono>
@@ -42,7 +43,14 @@ static double difference(const Field& a,const Field& b,int first=0,int last=-1){
 }
 int main(){
  try{
-  require(totalPrograms==155,"program count changed");
+  require(totalPrograms==205,"program count changed");
+  require(tableForParam(LFC).count==27&&snapParamValue(LFC,250)==240&&stepParamValue(LFC,240,1)==280,"LF crossover SysEx table");
+  require(tableForParam(HFC).count==37&&tableForParam(Roll).count==71&&tableForParam(ERoll).count==71,"frequency SysEx table sizes");
+  require(snapParamValue(Roll,28000)==fullFrequency&&stepParamValue(Roll,22000,1)==fullFrequency,"rolloff Full sentinel");
+  require(tableForParam(LF).count==57&&tableForParam(Mod).count==12&&tableForParam(DMod).count==12,"multiply/modulation SysEx tables");
+  require(stepParamValue(DTime,100,1)==108&&snapParamValue(DTime,996)==996,"delay-time 8 ms steps");
+  require(snapParamValue(HFC,250)==240&&snapParamValue(Pre,3)==2&&snapParamValue(DTime,103)==100,"discrete hardware values");
+  require(mixPositionFromPair(20,18)==22&&earlyMixLevel(22)==20&&reverbMixLevel(22)==18,"Early/Reverb Mix encoding");
   require(inputIndicatorDegrees(-24)==-135&&inputIndicatorDegrees(0)==0&&inputIndicatorDegrees(12)==135,"input indicator range");
   require(inputIndicatorDegrees(0.0000038f)==0&&inputIndicatorDegrees(-0.0000038f)==0,"unity float round-trip");
   require(inputIndicatorDegrees(-.1f)<0&&inputIndicatorDegrees(.1f)>0,"nonzero input steps");
@@ -53,6 +61,8 @@ int main(){
    require(stepBank(b.first,1)==banks[static_cast<size_t>((i+1)%int(banks.size()))].first,"next bank");
    require(stepBank(b.first,-1)==banks[static_cast<size_t>((i+int(banks.size())-1)%int(banks.size()))].first,"prev bank");
   }
+  for(const auto& preset:factoryPrograms)for(int k=0;k<Count;++k)
+   require(std::abs(snapParamValue(Param(k),preset.params[k])-preset.params[k])<.001f,"factory preset contains a value absent from the SysEx table");
   auto p=defaults();const auto start=std::chrono::steady_clock::now();
   double rateEnergy=0;
   for(int fs:{44100,48000,88200,96000,192000}){
@@ -74,7 +84,7 @@ int main(){
   const auto found=std::find_if(std::begin(factoryPrograms),std::end(factoryPrograms),
     [](const FactoryProgram& x){return sameText(x.bank,"Rooms")&&x.slot==7;});
   require(found!=std::end(factoryPrograms),"Deep Stone missing");
-  auto room=found->params;room[EMix]=0;room[LMix]=20;
+  auto room=found->params;room[Mix]=0;
   auto roomIR=render(room,48000,96000,0,257,1);
   const double tilt=10*std::log10(bandEnergy(roomIR,8000,48000)/bandEnergy(roomIR,1000,48000));
   require(tilt>0&&tilt<8,"Deep Stone late field HF balance regression");
@@ -83,9 +93,7 @@ int main(){
   // True stereo: L and R excitations have different four paths.
   auto a=render(p,fs,n,0),b=render(p,fs,n,1);
   require(difference(a,b)>1e-6,"collapsed true stereo");
-  auto quiet=p;quiet[EMix]=quiet[LMix]=0;
-  require(energy(render(quiet,fs,n))==0,"mix mute");
-  auto early=p;early[LMix]=0;auto late=p;late[EMix]=0;
+  auto early=p;early[Mix]=40;auto late=p;late[Mix]=0;
   auto earlyPre=early;earlyPre[Pre]=500;earlyPre[DLevel]=-6;
   require(difference(render(early,fs,n),render(earlyPre,fs,n))==0,"Delay or predelay leaking into Early");
   // Regression: steep Rolloff must not expose an uncontrolled subsonic
@@ -104,7 +112,7 @@ int main(){
   auto m=render(moving,fs,n,0,127,1),m2=render(moving,fs,n,0,509,1);
   require(difference(m,m2)==0,"modulated block dependence");
   require(difference(m,render(moving,fs,n,0,127,0))>1e-7,"motion inactive");
-  // All 19 DSP parameters alter an appropriate excitation. DTime/DMod
+  // All 18 DSP parameters alter an appropriate excitation. DTime/DMod
   // need enabled Delay, while crossovers need nonunity RT multipliers.
   auto base=p;base[HF]=.5f;base[LF]=2;base[DLevel]=-9;base[Mod]=4;base[DMod]=4;
   auto ref=render(base,fs,n,0,257,1);

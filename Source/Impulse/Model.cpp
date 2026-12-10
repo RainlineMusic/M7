@@ -1,4 +1,5 @@
 #include "Model.h"
+#include "../HardwareParameters.h"
 #include <juce_dsp/juce_dsp.h>
 #include <algorithm>
 #include <cmath>
@@ -110,10 +111,15 @@ Bank::Bank(const std::filesystem::path& p):root(p){
  std::ifstream f(root/"manifest.tsv");if(!f)return;
  std::string s;std::getline(f,s);
  while(std::getline(f,s)){
-  auto v=split(s,'\t');if(v.size()!=4+Count)throw std::runtime_error("Bad R7 manifest");
+  auto v=split(s,'\t');const bool legacy=v.size()==4+19;if(!legacy&&v.size()!=4+Count)throw std::runtime_error("Bad R7 manifest");
   Anchor a;a.id=v[0];a.mode=v[1];a.frames=size_t(std::stoull(v[2]));a.source=v[3];
   if(a.id.size()!=4||a.id[0]!='a'||a.frames==0||a.frames>captureRate*70u)throw std::runtime_error("Invalid R7 anchor");
-  for(int i=0;i<Count;++i){a.p[i]=std::stof(v[4+i]);if(!std::isfinite(a.p[i]))throw std::runtime_error("Invalid anchor parameter");}
+  if(legacy){
+   for(int i=0;i<14;++i)a.p[i]=std::stof(v[4+i]);
+   a.p[Mix]=mixPositionFromPair(std::stof(v[4+14]),std::stof(v[4+15]));
+   a.p[DTime]=std::stof(v[4+16]);a.p[DLevel]=std::stof(v[4+17]);a.p[DMod]=std::stof(v[4+18]);
+  }else for(int i=0;i<Count;++i)a.p[i]=std::stof(v[4+i]);
+  for(int i=0;i<Count;++i){if(!std::isfinite(a.p[i]))throw std::runtime_error("Invalid anchor parameter");a.p[i]=snapParamValue(Param(i),a.p[i]);}
   anchors.push_back(std::move(a));
  }
 }
@@ -189,7 +195,7 @@ Kernel Bank::early(const Params& p,bool motion)const{
 Kernel Bank::late(const Params& p,bool motion)const{
  const auto& a=best(p,false);auto h=load(a,motion);
  if(a.mode=="struct"){
-  if(!motion){auto e=early(a.p,false);add(h,e,-mix(a.p[EMix]));}
+  if(!motion){auto e=early(a.p,false);add(h,e,-mix(earlyMixLevel(a.p[Mix])));}
   else {
    // The measured full-field residual must not count the early variance twice.
    for(auto& c:h.ch)for(size_t i=0;i<c.size()&&i<14400;++i)c[i]*=std::clamp((float(i)-5760.f)/8640.f,0.f,1.f);
@@ -219,7 +225,7 @@ Kernel Bank::late(const Params& p,bool motion)const{
   for(int axis:{Size,Diff,Dens}){
    if(eq(p[axis],a.p[axis]))continue;
    auto closest=[&](float value)->const Anchor*{
-    const Anchor* chosen=nullptr;double dist=1e20;auto base=defaults();base[EMix]=0;
+    const Anchor* chosen=nullptr;double dist=1e20;auto base=defaults();base[Mix]=0;
     for(const auto& q:anchors)if(q.mode=="late"){
      bool ok=true;for(int j=0;j<Count;++j)if(j!=axis&&relevant(j,false)&&!inactive(base,q.p,j)&&!eq(base[j],q.p[j])){ok=false;break;}
      if(ok&&std::abs(value-q.p[axis])<dist){chosen=&q;dist=std::abs(value-q.p[axis]);}
@@ -258,7 +264,8 @@ Kernel Bank::delay(const Params& p,const Kernel& lateField)const{
  auto filter=p[DMod]<0
   ? between({100,500,996},p[DTime],[&](int ms){return drive(ms,-1);})
   : between({0,1,5,9,10},p[DMod],[&](int mod){return drive(500,mod);});
- for(auto& channel:filter.ch)relativeLowpass(channel,28000,p[Roll]);
+ const float rolloff=p[Roll]>=fullFrequency-.5f?28000.f:p[Roll];
+ for(auto& channel:filter.ch)relativeLowpass(channel,28000,rolloff);
  // Compose H_late * D in the kernel preparation thread. No direct delay return.
  constexpr int order=15,nfft=1<<order,hop=nfft/2;
  using Complex=std::complex<float>;
@@ -289,7 +296,7 @@ Kernel Bank::delay(const Params& p,const Kernel& lateField)const{
 }
 Result Bank::build(Params p,bool motion)const{
  if(!valid())throw std::runtime_error("No R7 Bank/manifest.tsv");
- for(int i=0;i<Count;++i){if(!std::isfinite(p[i]))p[i]=descriptors[i].initial;p[i]=std::clamp(p[i],descriptors[i].min,descriptors[i].max);}
+ for(int i=0;i<Count;++i)p[i]=snapParamValue(Param(i),p[i]);
  if(p[DLevel]<-20.5f)p[DLevel]=-60;
  const Anchor* match=nullptr;int count=0;Kernel sum;
  for(const auto& a:anchors)if(same(a.p,p)){
@@ -299,9 +306,10 @@ Result Bank::build(Params p,bool motion)const{
  }
  if(match){scale(sum,1.f/count);return {std::move(sum),match->source,true};}
  Kernel h;
- if(p[EMix]>0)add(h,early(p,motion),mix(p[EMix]));
- if(p[LMix]>0){
-  auto l=late(p,motion);add(l,delay(p,l));add(h,l,mix(p[LMix]),shiftMs(p[Pre]));
+ const float earlyLevel=earlyMixLevel(p[Mix]),reverbLevel=reverbMixLevel(p[Mix]);
+ if(earlyLevel>0)add(h,early(p,motion),mix(earlyLevel));
+ if(reverbLevel>0){
+  auto l=late(p,motion);add(l,delay(p,l));add(h,l,mix(reverbLevel),shiftMs(p[Pre]));
  }
  if(!h.size())h.resize(1);
  return {std::move(h),"Measured components / estimated cross-parameter interpolation",false};

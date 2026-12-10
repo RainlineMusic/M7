@@ -8,21 +8,25 @@ namespace r7 {
 // then the imported V1 programs in original order.
 struct BankSpan { const char* name; int first; int count; };
 inline constexpr int labPrograms=7;
-inline constexpr int totalPrograms=labPrograms+int(std::size(factoryPrograms));
+inline constexpr int userBankSize=50;
+inline constexpr int factoryProgramCount=int(std::size(factoryPrograms));
+inline constexpr int userBankFirst=labPrograms+factoryProgramCount;
+inline constexpr int totalPrograms=userBankFirst+userBankSize;
 inline constexpr std::array<const char*,6> factoryBankNames={"Halls","Plates","Rooms","Chambers","Ambience","Spaces"};
 constexpr bool sameText(const char* a,const char* b) noexcept {
     while(*a&&*b){if(*a++!=*b++)return false;}return *a==*b;
 }
 constexpr auto makeBanks() noexcept {
-    std::array<BankSpan,7> result{};
+    std::array<BankSpan,8> result{};
     int first=labPrograms;
     for(int b=0;b<6;++b){
         const char* name=factoryBankNames[static_cast<size_t>(b)];
         int count=0;
-        while(first+count<totalPrograms&&sameText(factoryPrograms[first+count-labPrograms].bank,name))++count;
+        while(first+count<userBankFirst&&sameText(factoryPrograms[first+count-labPrograms].bank,name))++count;
         result[static_cast<size_t>(b)]={name,first,count};first+=count;
     }
     result[6]={"Lab",0,labPrograms};
+    result[7]={"User",userBankFirst,userBankSize};
     return result;
 }
 inline constexpr auto banks=makeBanks();
@@ -33,7 +37,7 @@ constexpr bool validBanks() noexcept {
         if(span.first!=next||span.count<=0)return false;
         next+=span.count;
     }
-    return next==totalPrograms;
+    return next==userBankFirst&&banks[7].first==userBankFirst&&banks[7].count==userBankSize;
 }
 static_assert(validBanks(),"Update the navigator when factory bank ordering changes");
 constexpr int wrapIndex(int i,int count) noexcept {return ((i%count)+count)%count;}
