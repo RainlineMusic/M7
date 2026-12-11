@@ -51,6 +51,9 @@ jobs:
       - name: Exercise DSP, processor, factory recall and VST3 load
         timeout-minutes: 5
         run: ctest --test-dir build -C Release --verbose --timeout 90
+      - name: Check processor with no impulse bank installed
+        timeout-minutes: 2
+        run: cmake -E env --unset=RAINLINE_R7_BANK ctest --test-dir build -C Release --verbose --timeout 90 -R "^R7ProcessorSmoke$"
       - name: Validate Audio Unit
         if: runner.os == 'macOS'
         shell: bash

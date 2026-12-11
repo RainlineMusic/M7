@@ -26,32 +26,37 @@ int main(int argc, char** argv)
     auto plugin = format.createInstanceFromDescription(*types[0], 48000, 127, error);
     if (!plugin) { std::cerr << error << "\n"; return 4; }
     plugin->setNonRealtime(true);
-    plugin->setRateAndBufferSizeDetails(48000, 127);
-    std::cout << "Prepare VST3\n";
-    plugin->prepareToPlay(48000, 127);
-    if (plugin->getLatencySamples()!=0) return 7;
-    double energy[2]{};
-    juce::AudioBuffer<float> block(2, 127);
-    juce::MidiBuffer midi;
-    std::cout << "Render VST3\n";
-    for (int i = 0; i < 400; ++i)
+    for (auto config : {std::pair<int,int>{48000,127}, {96000,2048}})
     {
-        block.clear();
-        if (i == 0) block.setSample(0, 0, 1.0f);
-        plugin->processBlock(block, midi);
-        for (int c = 0; c < 2; ++c)
-            for (int j = 0; j < block.getNumSamples(); ++j)
-            {
-                const auto x = block.getSample(c, j);
-                if (!std::isfinite(x)) return 5;
-                if (i > 0) energy[c] += double(x) * x;
-            }
+        const auto [rate, frames] = config;
+        plugin->setRateAndBufferSizeDetails(rate, frames);
+        std::cout << "Prepare VST3 " << rate << " Hz / " << frames << " samples\n";
+        plugin->prepareToPlay(rate, frames);
+        if (plugin->getLatencySamples()!=0) return 7;
+        double energy[2]{};
+        juce::AudioBuffer<float> block(2, frames);
+        juce::MidiBuffer midi;
+        std::cout << "Render VST3\n";
+        for (int pos = 0; pos < rate; pos += frames)
+        {
+            block.clear();
+            if (pos == 0) block.setSample(0, 0, 1.0f);
+            plugin->processBlock(block, midi);
+            for (int c = 0; c < 2; ++c)
+                for (int j = 0; j < block.getNumSamples(); ++j)
+                {
+                    const auto x = block.getSample(c, j);
+                    if (!std::isfinite(x)) return 5;
+                    if (pos+j>0) energy[c] += double(x) * x;
+                }
+        }
+        std::cout << "Release VST3 resources\n";
+        plugin->releaseResources();
+        std::cout << "VST3 stereo tail energy: " << energy[0] << ", " << energy[1] << "\n";
+        if (!(energy[0] > 1e-8 && energy[1] > 1e-8)) return 6;
     }
-    std::cout << "Release VST3 resources\n";
-    plugin->releaseResources();
     std::cout << "Destroy VST3 instance\n";
     plugin.reset();
     std::cout << "VST3 instance destroyed\n";
-    std::cout << "VST3 stereo tail energy at 48 kHz: " << energy[0] << ", " << energy[1] << "\n";
-    return energy[0] > 1e-8 && energy[1] > 1e-8 ? 0 : 6;
+    return 0;
 }

@@ -29,7 +29,7 @@ struct SharedPreferences {
  }
  void set(const juce::String& key,int v){setText(key,juce::String(v));}
  juce::String get(const juce::String& key){juce::ScopedLock guard(lock);return cached.getValue(key,{});}
- void setText(const juce::String& key,const juce::String& v){juce::ScopedLock guard(lock);cached.set(key,v);juce::PropertiesFile file(options());file.setValue(key,v);file.saveIfNeeded();}
+ void setText(const juce::String& key,const juce::String& v){juce::ScopedLock guard(lock);if(cached.getValue(key,{})==v&&cached.containsKey(key))return;cached.set(key,v);juce::PropertiesFile file(options());file.setValue(key,v);file.saveIfNeeded();}
 };
 SharedPreferences& shared(){static SharedPreferences prefs;return prefs;}
 juce::NormalisableRange<float> exactRange(r7::Param p){
@@ -55,9 +55,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout R7Processor::makeLayout(){
  layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"input",1},"Input gain",juce::NormalisableRange<float>{-24,12,.1f},0));
  layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"wet",1},"Wet mix",juce::NormalisableRange<float>{0,100,.1f},100));
  layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"power",1},"Power",true));
- layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"motion",1},"Field motion",true));
- layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"displayLevel",1},"Display Level",juce::StringArray{"Dim","1","2","3","Bright"},3));
- layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"algorithm",1},"Algorithm",juce::StringArray{"Algorithmic Beta","Impulse"},sharedAlgorithm()));
+ layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"motion",1},"Field motion",true,juce::AudioParameterBoolAttributes().withAutomatable(false)));
+ layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"displayLevel",1},"Display Level",juce::StringArray{"Dim","1","2","3","Bright"},3,juce::AudioParameterChoiceAttributes().withAutomatable(false)));
+ layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"algorithm",1},"Algorithm",juce::StringArray{"Algorithmic Beta","Impulse"},sharedAlgorithm(),juce::AudioParameterChoiceAttributes().withAutomatable(false)));
  return layout;
 }
 R7Processor::R7Processor():AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true).withOutput("Output",juce::AudioChannelSet::stereo(),true)),
@@ -70,24 +70,36 @@ R7Processor::R7Processor():AudioProcessor(BusesProperties().withInput("Input",ju
 }
 R7Processor::~R7Processor(){releaseResources();}
 r7::Params R7Processor::parameters()const{r7::Params p{};for(int i=0;i<r7::Count;++i)p[i]=r7::snapParamValue(r7::Param(i),param[i]->load(std::memory_order_relaxed));return p;}
-float R7Processor::value(const char* id)const{auto* p=state.getRawParameterValue(id);return p?p->load(std::memory_order_relaxed):0.f;}
+float R7Processor::value(const char* id)const{
+ if(juce::String(id)=="algorithm")return float(sharedAlgorithm());
+ if(juce::String(id)=="motion")return float(sharedMotion());
+ if(juce::String(id)=="displayLevel")return float(sharedDisplayLevel());
+ auto* p=state.getRawParameterValue(id);return p?p->load(std::memory_order_relaxed):0.f;}
 void R7Processor::setValue(const char* id,float x){
  if(const int i=int(std::find_if(std::begin(r7::descriptors),std::end(r7::descriptors),[id](const auto& d){return juce::String(d.id)==id;})-std::begin(r7::descriptors));i>=0&&i<r7::Count)x=r7::snapParamValue(r7::Param(i),x);
- if(auto* p=state.getParameter(id)){p->beginChangeGesture();p->setValueNotifyingHost(p->convertTo0to1(x));p->endChangeGesture();}
+ if(auto* p=state.getParameter(id)){if(!std::isfinite(x))x=p->convertFrom0to1(p->getDefaultValue());x=p->getNormalisableRange().snapToLegalValue(juce::jlimit(p->getNormalisableRange().start,p->getNormalisableRange().end,x));p->beginChangeGesture();p->setValueNotifyingHost(p->convertTo0to1(x));p->endChangeGesture();}
 }
 bool R7Processor::isBusesLayoutSupported(const BusesLayout& l)const{return l.getMainInputChannelSet()==juce::AudioChannelSet::stereo()&&l.getMainOutputChannelSet()==juce::AudioChannelSet::stereo();}
 namespace {
+struct MissingBank : std::runtime_error { MissingBank():std::runtime_error("No bank found"){} };
+std::filesystem::path nativePath(const juce::String& path){
+#if JUCE_WINDOWS
+ return std::filesystem::path(path.toWideCharPointer());
+#else
+ return std::filesystem::path(path.toStdString());
+#endif
+}
 std::filesystem::path findBank(){
- if(auto* e=std::getenv("RAINLINE_R7_BANK")){std::filesystem::path p(e);if(std::filesystem::exists(p/"manifest.tsv"))return p;}
+ if(auto e=juce::SystemStats::getEnvironmentVariable("RAINLINE_R7_BANK",{});e.isNotEmpty()){auto p=nativePath(e);if(std::filesystem::exists(p/"manifest.tsv"))return p;}
  auto app=juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
  #if JUCE_MAC
  app=app.getChildFile("Application Support");
  #endif
  auto bank=app.getChildFile("Rainline").getChildFile("R7").getChildFile("Bank");
- if(bank.getChildFile("manifest.tsv").existsAsFile())return std::filesystem::path(bank.getFullPathName().toStdString());
+ if(bank.getChildFile("manifest.tsv").existsAsFile())return nativePath(bank.getFullPathName());
  // Allow the original packaged Bank alongside the binary or plugin bundle.
  auto f=juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
- for(int i=0;i<5;++i){auto b=f.getChildFile("Bank");if(b.getChildFile("manifest.tsv").existsAsFile())return std::filesystem::path(b.getFullPathName().toStdString());f=f.getParentDirectory();}
+ for(int i=0;i<5;++i){auto b=f.getChildFile("Bank");if(b.getChildFile("manifest.tsv").existsAsFile())return nativePath(b.getFullPathName());f=f.getParentDirectory();}
  return {};
 }
 }
@@ -96,32 +108,35 @@ void R7Processor::Prepared::process(const r7::Params& p,const float* l,const flo
 }
 std::unique_ptr<R7Processor::Prepared> R7Processor::prepareEngine(int mode,const r7::Params& p){
  auto e=std::make_unique<Prepared>();e->mode=mode;e->params=p;
- if(mode==1){auto path=findBank();if(path.empty())throw std::runtime_error("No bank found");std::lock_guard<std::mutex> lock(impulseBankMutex);if(!impulseBank||impulseBankPath!=path){impulseBank=std::make_unique<r7imp::Bank>(path);impulseBankPath=path;}auto result=impulseBank->build(p),variance=impulseBank->build(p,true);e->impulse=std::make_unique<r7imp::MotionEngine>(result.ir,variance.ir,fs,block);if(e->impulse->latency()!=0)throw std::runtime_error("Unexpected convolution latency");}
+ if(mode==1){auto path=findBank();if(path.empty())throw MissingBank();std::lock_guard<std::mutex> lock(impulseBankMutex);if(!impulseBank||impulseBankPath!=path){impulseBank=std::make_unique<r7imp::Bank>(path);impulseBankPath=path;}auto result=impulseBank->build(p),variance=impulseBank->build(p,true);e->impulse=std::make_unique<r7imp::MotionEngine>(result.ir,variance.ir,fs,block);if(e->impulse->latency()!=0)throw std::runtime_error("Unexpected convolution latency");}
  else {e->algorithm=std::make_unique<r7::Engine>(r7::calibration::Tuning{},true);e->algorithm->prepare(fs,p);}
  return e;
 }
 void R7Processor::prepareToPlay(double rate,int maxBlock){
- releaseResources();fs=rate;block=std::max(1,maxBlock);fadeLength=std::max(1,int(fs*.05));fadeRemaining=0;
+ releaseResources();offlineFailedMode=-1;
+ if(!std::isfinite(rate)||rate<8000||rate>384000){modelError.store(2);modelStatus.store(4);return;}
+ fs=rate;block=std::max(1,maxBlock);fadeLength=std::max(1,int(fs*.05));fadeRemaining=0;
  for(auto* b:{&dry,&input,&newWet,&oldWet})b->setSize(2,block,false,true,false);
  gainSm.reset(fs,.02);wetSm.reset(fs,.02);onSm.reset(fs,.02);
  gainSm.setCurrentAndTargetValue(juce::Decibels::decibelsToGain(inGain->load()));wetSm.setCurrentAndTargetValue(wet->load()/100.f);onSm.setCurrentAndTargetValue(power->load());
- initialRequestMode=requestedMode();initialRequestParams=parameters();
- try{active=prepareEngine(initialRequestMode,initialRequestParams).release();modelStatus.store(3);}catch(...){active=nullptr;modelStatus.store(4);}
+ preparedForAudio=true;initialRequestMode=requestedMode();initialRequestParams=parameters();
+ try{active=prepareEngine(initialRequestMode,initialRequestParams).release();modelError.store(0);modelStatus.store(3);}catch(...){active=nullptr;try{throw;}catch(const MissingBank&){modelError.store(1);}catch(...){modelError.store(2);}modelStatus.store(4);offlineFailedMode=initialRequestMode;offlineFailedParams=initialRequestParams;}
  activeAlgorithm.store(active?active->mode:-1);setLatencySamples(0);startThread(juce::Thread::Priority::low);
 }
-void R7Processor::releaseResources(){signalThreadShouldExit();notify();stopThread(-1);delete pending.exchange(nullptr);delete retired.exchange(nullptr);delete old;old=nullptr;delete active;active=nullptr;impulseBank.reset();impulseBankPath.clear();modelStatus.store(0);}
+void R7Processor::releaseResources(){preparedForAudio=false;signalThreadShouldExit();notify();stopThread(-1);delete pending.exchange(nullptr);delete retired.exchange(nullptr);delete old;old=nullptr;delete active;active=nullptr;impulseBank.reset();impulseBankPath.clear();activeAlgorithm.store(-1);modelError.store(0);modelStatus.store(0);meterL.store(0);meterR.store(0);}
 void R7Processor::reset(){if(active){if(active->algorithm)active->algorithm->setParams(parameters());active->reset();}if(old)old->reset();}
 void R7Processor::run(){
  using Clock=std::chrono::steady_clock;
  constexpr auto settle=std::chrono::milliseconds(400);
  int attemptedMode=initialRequestMode, observedMode=initialRequestMode;
  auto attemptedParams=initialRequestParams, observedParams=initialRequestParams;
- auto changedAt=Clock::now();
+ auto changedAt=Clock::now();bool wasOffline=false;
  while(!threadShouldExit()){
   delete retired.exchange(nullptr,std::memory_order_acq_rel);
   const int mode=requestedMode();const auto p=parameters();const auto now=Clock::now();
   // Offline rendering selects and prepares its own exact engine synchronously.
-  if(isNonRealtime()) {wait(25);continue;}
+  if(isNonRealtime()) {wasOffline=true;wait(25);continue;}
+  if(wasOffline){wasOffline=false;attemptedMode=-1;observedMode=-1;}
   if(mode!=observedMode||(mode==1&&p!=observedParams)){
    observedMode=mode;observedParams=p;changedAt=now;attemptedMode=-1;
    // A queued engine with stale settings must not prevent preparing the latest request.
@@ -137,15 +152,17 @@ void R7Processor::run(){
     try{
      auto next=prepareEngine(mode,p);
      if(threadShouldExit())break;
+     if(isNonRealtime()){wasOffline=true;continue;}
      if(mode!=requestedMode()||(mode==1&&p!=parameters())){
       attemptedMode=-1;observedMode=-1;continue;
      }
      delete pending.exchange(next.release(),std::memory_order_acq_rel);
     }catch(...){
-     if(mode==requestedMode()&&(mode!=1||p==parameters()))modelStatus.store(4);
+     if(isNonRealtime()){wasOffline=true;continue;}
+     if(mode==requestedMode()&&(mode!=1||p==parameters())){try{throw;}catch(const MissingBank&){modelError.store(1);}catch(...){modelError.store(2);}modelStatus.store(4);}
      else {attemptedMode=-1;observedMode=-1;}
     }
-   }else modelStatus.store(3);
+   }else {modelError.store(0);modelStatus.store(3);}
   }
   wait(25);
  }
@@ -153,24 +170,29 @@ void R7Processor::run(){
 }
 void R7Processor::processBlock(juce::AudioBuffer<float>& buffer,juce::MidiBuffer& midi){
  juce::ScopedNoDenormals denormals;midi.clear();
- if(buffer.getNumChannels()<2)return;
+ if(!preparedForAudio||buffer.getNumChannels()<2)return;
  const auto params=parameters();const int wanted=requestedMode();
- if(isNonRealtime()&&(!active||active->mode!=wanted||(wanted==1&&active->params!=params))){
-  try{auto next=prepareEngine(wanted,params);delete old;old=nullptr;delete active;active=next.release();fadeRemaining=0;activeAlgorithm.store(wanted);modelStatus.store(3);}catch(...){modelStatus.store(4);}
- }else if(!old&&!retired.load(std::memory_order_acquire)){
+ const bool offline=isNonRealtime();
+ if(!offline)offlineFailedMode=-1;
+ else if(old){delete old;old=nullptr;fadeRemaining=0;}
+ if(offline&&(!active||active->mode!=wanted||(wanted==1&&active->params!=params))){
+  if(offlineFailedMode!=wanted||offlineFailedParams!=params){
+   try{auto next=prepareEngine(wanted,params);delete old;old=nullptr;delete active;active=next.release();fadeRemaining=0;activeAlgorithm.store(wanted);offlineFailedMode=-1;modelError.store(0);modelStatus.store(3);}catch(...){offlineFailedMode=wanted;offlineFailedParams=params;try{throw;}catch(const MissingBank&){modelError.store(1);}catch(...){modelError.store(2);}modelStatus.store(4);}
+  }
+ }else if(!offline&&!old&&!retired.load(std::memory_order_acquire)){
   if(auto* next=pending.exchange(nullptr,std::memory_order_acq_rel)){
    if(next->mode!=wanted||(wanted==1&&next->params!=params)||(active&&active->mode==wanted&&(wanted!=1||active->params==params))){
     if(active&&active->mode==wanted&&(wanted!=1||active->params==params))modelStatus.store(3);
     retired.store(next,std::memory_order_release);
    }
-   else {old=active;active=next;activeAlgorithm.store(wanted);modelStatus.store(3);fadeRemaining=old?fadeLength:0;}
+   else {old=active;active=next;activeAlgorithm.store(wanted);modelStatus.store(3);fadeRemaining=old?fadeLength:0;modelError.store(0);}
   }
  }
- if(!active)return;
+ if(!active){meterL.store(0);meterR.store(0);return;}
  // If a requested engine failed to load (for example Impulse with no bank),
  // do not silently keep rendering the previous engine. Leave the host buffer
  // untouched so the explicit error state is also acoustically transparent.
- if(wanted!=active->mode&&modelStatus.load(std::memory_order_acquire)==4)return;
+ if(modelStatus.load(std::memory_order_acquire)==4&&(wanted!=active->mode||(offline&&wanted==1&&active->params!=params))){meterL.store(0);meterR.store(0);return;}
  gainSm.setTargetValue(juce::Decibels::decibelsToGain(inGain->load()));
  wetSm.setTargetValue(wet->load()/100.f);onSm.setTargetValue(power->load());
  const float moving=float(sharedMotion());
@@ -181,7 +203,7 @@ void R7Processor::processBlock(juce::AudioBuffer<float>& buffer,juce::MidiBuffer
   auto* dl=dry.getReadPointer(0);auto* dr=dry.getReadPointer(1);
   auto* il=input.getWritePointer(0);auto* ir=input.getWritePointer(1);
   for(int i=0;i<n;++i){
-   const float g=gainSm.getNextValue();il[i]=g*dl[i];ir[i]=g*dr[i];
+   const float g=gainSm.getNextValue();il[i]=g*(std::isfinite(dl[i])?dl[i]:0.f);ir[i]=g*(std::isfinite(dr[i])?dr[i]:0.f);
    pL=std::max(pL,std::abs(il[i]));pR=std::max(pR,std::abs(ir[i]));
   }
   auto* l=buffer.getWritePointer(0,pos);auto* r=buffer.getWritePointer(1,pos);
@@ -191,7 +213,7 @@ void R7Processor::processBlock(juce::AudioBuffer<float>& buffer,juce::MidiBuffer
    const float w=wetSm.getNextValue()*onSm.getNextValue();
    float a=newWet.getSample(0,i),b=newWet.getSample(1,i);
    if(old&&fadeRemaining>0){float t=1.f-float(fadeRemaining--)/fadeLength;a=oldWet.getSample(0,i)*(1-t)+a*t;b=oldWet.getSample(1,i)*(1-t)+b*t;}
-   l[i]=dl[i]*(1-w)+a*w;r[i]=dr[i]*(1-w)+b*w;
+   l[i]=(std::isfinite(dl[i])?dl[i]:0.f)*(1-w)+a*w;r[i]=(std::isfinite(dr[i])?dr[i]:0.f)*(1-w)+b*w;
   }
   if(old&&fadeRemaining==0){retired.store(old,std::memory_order_release);old=nullptr;}
  }
@@ -222,7 +244,7 @@ int R7Processor::storeCurrentUserPreset(const juce::String& proposed){
  if(current>=r7::userBankFirst&&current<programCount)slot=current-r7::userBankFirst;
  if(slot<0||getUserPreset(slot).valid==false){slot=-1;for(int i=0;i<r7::userBankSize;++i)if(!getUserPreset(i).valid){slot=i;break;}}
  if(slot<0)return -1;
- const auto name=proposed.trim().isEmpty()?"User Preset "+juce::String(slot+1):proposed.trim().substring(0,16).toUpperCase();
+ const auto name=proposed.trim().isEmpty()?"User Preset "+juce::String(slot+1):proposed.trim().replaceCharacter(';','_').substring(0,16).toUpperCase();
  const auto params=parameters();juce::String data=name;
  for(float v:params)data<<";"<<juce::String(v,7);
  shared().setText(userKey(slot),data);
@@ -276,32 +298,35 @@ void R7Processor::recallRegister(int i){
  setValue("input",float(v.getProperty("input",0)));setValue("wet",float(v.getProperty("wet",100)));setValue("motion",float(v.getProperty("motion",1)));
 }
 void R7Processor::getStateInformation(juce::MemoryBlock& out){
- auto tree=state.copyState();tree.setProperty("program",getCurrentProgram(),nullptr);tree.setProperty("editorWidth",editorWidth.load(),nullptr);
+ auto tree=state.copyState();for(auto id:{"algorithm","motion","displayLevel"}){auto node=tree.getChildWithProperty("id",id);if(node.isValid())node.setProperty("value",value(id),nullptr);}tree.setProperty("program",getCurrentProgram(),nullptr);tree.setProperty("editorWidth",sharedWindowWidth(),nullptr);
  for(size_t i=0;i<r7::banks.size();++i)tree.setProperty("bankSelection"+juce::String(int(i)),bankSelection(int(i)),nullptr);juce::ValueTree slots("Registers");{juce::ScopedLock lock(regLock);for(int i=0;i<4;++i)if(regs[i].isValid()){auto v=regs[i].createCopy();v.setProperty("slot",i,nullptr);slots.appendChild(v,nullptr);}}
  tree.appendChild(slots,nullptr);if(auto xml=tree.createXml())copyXmlToBinary(*xml,out);
 }
 void R7Processor::setStateInformation(const void* data,int size){
  if(auto xml=getXmlFromBinary(data,size)){
   auto tree=juce::ValueTree::fromXml(*xml);if(!tree.hasType(state.state.getType()))return;
-  // v0.4 stored Early and Reverb Mix independently and offered Old/New/Impulse.
-  // Convert the old balance to the closest physical 41-step position and map
-  // Old/New to the tested New engine. Impulse remains the second live choice.
+  // v0.4 stored Early and Reverb Mix independently. Convert the old
+  // balance to the closest physical 41-step position.
   auto mixNode=tree.getChildWithProperty("id","mix");
   if(!mixNode.isValid()){
    auto e=tree.getChildWithProperty("id","emix"),l=tree.getChildWithProperty("id","lmix");
    if(e.isValid()&&l.isValid()){
     float ev=float(e.getProperty("value",0)),lv=float(l.getProperty("value",1));
-    if(ev>=0&&ev<=1)ev*=20;if(lv>=0&&lv<=1)lv*=20;
+    if(ev>=0&&ev<=1&&lv>=0&&lv<=1){ev*=20;lv*=20;}
     const float position=r7::mixPositionFromPair(ev,lv);
-    auto node=juce::ValueTree("PARAM");node.setProperty("id","mix",nullptr);node.setProperty("value",position/40.f,nullptr);tree.appendChild(node,nullptr);
+    auto node=juce::ValueTree("PARAM");node.setProperty("id","mix",nullptr);node.setProperty("value",position,nullptr);tree.appendChild(node,nullptr);
    }
   }
   for(int i=tree.getNumChildren();--i>=0;){auto c=tree.getChild(i);const auto id=c.getProperty("id").toString();if(id=="emix"||id=="lmix")tree.removeChild(i,nullptr);}
-  auto algorithmNode=tree.getChildWithProperty("id","algorithm");
-  if(!algorithmNode.isValid()){algorithmNode=juce::ValueTree("PARAM");algorithmNode.setProperty("id","algorithm",nullptr);tree.appendChild(algorithmNode,nullptr);}
-  float oldMode=float(algorithmNode.getProperty("value",sharedAlgorithm()));
-  const int oldIndex=oldMode>1.f?int(std::lround(oldMode)):int(std::lround(oldMode*2.f));
-  algorithmNode.setProperty("value",oldIndex>=2?1.f:0.f,nullptr);
+  // System preferences are global. State nodes are denormalised values;
+  // keep saved host metadata consistent with the actual global selection.
+  for(auto id:{"algorithm","motion","displayLevel"}){
+   auto node=tree.getChildWithProperty("id",id);
+   if(!node.isValid()){node=juce::ValueTree("PARAM");node.setProperty("id",id,nullptr);tree.appendChild(node,nullptr);}
+   node.setProperty("value",value(id),nullptr);
+  }
+  for(int i=0;i<r7::Count;++i){auto node=tree.getChildWithProperty("id",r7::descriptors[i].id);if(node.isValid())node.setProperty("value",r7::snapParamValue(r7::Param(i),float(node.getProperty("value",r7::descriptors[i].initial))),nullptr);}
+  for(auto id:{"input","wet","power"}){auto node=tree.getChildWithProperty("id",id);if(node.isValid())if(auto* parameter=state.getParameter(id)){const auto& range=parameter->getNormalisableRange();float v=float(node.getProperty("value",parameter->convertFrom0to1(parameter->getDefaultValue())));if(!std::isfinite(v))v=parameter->convertFrom0to1(parameter->getDefaultValue());node.setProperty("value",range.snapToLegalValue(juce::jlimit(range.start,range.end,v)),nullptr);}}
   editorWidth.store(sharedWindowWidth());
   for(size_t i=0;i<r7::banks.size();++i){const auto& b=r7::banks[i];int v=int(tree.getProperty("bankSelection"+juce::String(int(i)),b.first));rememberedPrograms[i].store(juce::jlimit(b.first,b.first+b.count-1,v));}
   auto slots=tree.getChildWithName("Registers");

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <iomanip>
 #include <cstdlib>
+#include <limits>
 static void check(bool result,const char* msg){if(!result)throw std::runtime_error(msg);}
 int main(int argc,char** argv){
  try{
@@ -154,6 +155,13 @@ int main(int argc,char** argv){
   check(int(modeRestored.value("algorithm"))==1&&modeRestored.editorWidth.load()==savedWidth,"mode/size state restore");
   {std::unique_ptr<juce::AudioProcessorEditor> restoredEditor(modeRestored.createEditor());
    check(restoredEditor->getWidth()==savedWidth,"restored session editor size lost");}
+  // APVTS persists physical values. A legacy 20/18 pair is position 22,
+  // not 22/40; check the real restoration path rather than the helper alone.
+  {auto legacy=p.state.copyState();auto mixNode=legacy.getChildWithProperty("id","mix");legacy.removeChild(mixNode,nullptr);
+   for(auto pair:{std::pair<const char*,float>{"emix",20.f},{"lmix",18.f}}){juce::ValueTree node("PARAM");node.setProperty("id",pair.first,nullptr);node.setProperty("value",pair.second,nullptr);legacy.appendChild(node,nullptr);}
+   juce::MemoryBlock encoded;auto xml=legacy.createXml();juce::AudioProcessor::copyXmlToBinary(*xml,encoded);
+   R7Processor migrated;migrated.setStateInformation(encoded.getData(),int(encoded.getSize()));check(migrated.value("mix")==22.f,"legacy mix physical range migration");}
+  R7Processor::setSharedAlgorithm(0);check(modeRestored.value("algorithm")==0.f,"global mode stale in another instance");R7Processor::setSharedAlgorithm(1);
   // Offline mode switch must be immediate; each mode must generate finite wet output.
   p.setValue("power",1);p.setValue("wet",100);p.setValue("motion",0);p.setCurrentProgram(1);
   p.releaseResources();
@@ -164,23 +172,39 @@ int main(int argc,char** argv){
    double e=0;juce::AudioBuffer<float> chunk(2,256);juce::MidiBuffer mi;
    for(int k=0;k<48;++k){chunk.clear();if(k==0)chunk.setSample(0,0,.5f);p.processBlock(chunk,mi);
     for(int c=0;c<2;++c)for(int j=0;j<256;++j){const float v=chunk.getSample(c,j);check(std::isfinite(v),"non-finite mode output");e+=double(v)*v;}}
-   check(e>1e-9&&e<10,"invalid mode energy");p.releaseResources();
+   check(e>1e-9&&e<10,"invalid mode energy");
+   chunk.clear();chunk.setSample(0,0,std::numeric_limits<float>::quiet_NaN());chunk.setSample(1,0,std::numeric_limits<float>::infinity());p.processBlock(chunk,mi);
+   for(int k=0;k<8;++k){for(int c=0;c<2;++c)for(int j=0;j<256;++j)check(std::isfinite(chunk.getSample(c,j)),"nonfinite input corrupted DSP");chunk.clear();p.processBlock(chunk,mi);}
+   p.releaseResources();
   }
   if(std::getenv("RAINLINE_R7_BANK")==nullptr){
    R7Processor::setSharedAlgorithm(1);p.setValue("algorithm",1);p.prepareToPlay(96000,256);
-   check(p.modelStatus.load()==4&&p.activeAlgorithm.load()==-1,"missing impulse bank did not fail explicitly");
+   check(p.modelStatus.load()==4&&p.activeAlgorithm.load()==-1&&p.modelError.load()==1,"missing impulse bank did not fail explicitly");
+   juce::AudioBuffer<float> missing(2,256);missing.clear();juce::MidiBuffer missingMidi;for(int i=0;i<20;++i)p.processBlock(missing,missingMidi);
+   check(p.modelStatus.load()==4,"missing bank offline state changed unexpectedly");
    R7Processor::setSharedAlgorithm(0);p.setValue("algorithm",0);p.prepareToPlay(96000,256);
   }
+  // Hosts may stop, release, then invoke an empty or stray audio block.
+  p.releaseResources();{juce::AudioBuffer<float> b(2,32);b.clear();b.setSample(0,0,.25f);juce::MidiBuffer midi;p.processBlock(b,midi);check(b.getSample(0,0)==.25f&&p.modelStatus.load()==0,"processing after release rebuilt the engine");}
+  // Exercise loader handover at a non-power-of-two host block size, then
+  // switch to offline and require the requested model immediately.
+  if(std::getenv("RAINLINE_R7_BANK")){
+   R7Processor::setSharedAlgorithm(0);p.setNonRealtime(false);p.prepareToPlay(48000,127);R7Processor::setSharedAlgorithm(1);
+   juce::MidiBuffer midi;juce::AudioBuffer<float> audio(2,127);const auto deadline=juce::Time::getMillisecondCounterHiRes()+10000.;
+   while(p.activeAlgorithm.load()!=1&&juce::Time::getMillisecondCounterHiRes()<deadline){audio.clear();p.processBlock(audio,midi);juce::Thread::sleep(10);}
+   check(p.activeAlgorithm.load()==1&&p.modelStatus.load()==3,"realtime loader mode transition");
+   p.setNonRealtime(true);R7Processor::setSharedAlgorithm(0);audio.clear();p.processBlock(audio,midi);check(p.activeAlgorithm.load()==0,"offline transition did not select exact engine");p.releaseResources();R7Processor::setSharedAlgorithm(1);
+  }
   p.setValue("rt",3.2f);p.setValue("input",3.5f);p.setValue("wet",63.5f);
-  const int savedUser=p.storeCurrentUserPreset("R7 CHECK");
-  check(savedUser>=r7::userBankFirst&&R7Processor::programName(savedUser)=="R7 CHECK","User bank store/name");
+  const int savedUser=p.storeCurrentUserPreset("R7; CHECK");
+  check(savedUser>=r7::userBankFirst&&R7Processor::programName(savedUser)=="R7_ CHECK","User bank store/name");
   auto user=p.getUserPreset(savedUser-r7::userBankFirst);
   check(user.valid&&std::abs(user.params[r7::RT]-3.2f)<.001f,"User bank parameter persistence");
-  R7Processor p3;check(R7Processor::programName(savedUser)=="R7 CHECK","User bank shared between instances");
+  R7Processor p3;check(R7Processor::programName(savedUser)=="R7_ CHECK","User bank shared between instances");
   check(R7Processor::favoritePreset(0)==17&&R7Processor::favoritePreset(1)==44&&R7Processor::favoritePreset(2)==89&&R7Processor::favoritePreset(3)==121,"factory quick preset defaults");
   R7Processor::setSharedTheme(2);R7Processor::setSharedDisplayLevel(3);R7Processor::setSharedMotion(1);R7Processor::setSharedWindowWidth(1470);
   check(R7Processor::sharedTheme()==2&&R7Processor::sharedDisplayLevel()==3&&R7Processor::sharedMotion()==1&&R7Processor::sharedWindowWidth()==1470,"global UI settings between instances");
-  R7Processor::setSharedTheme(0);R7Processor::setSharedMotion(0);
+  R7Processor::setSharedTheme(0);R7Processor::setSharedMotion(0);R7Processor::setSharedAlgorithm(1);
   ed.reset();p.releaseResources();std::cout<<"PASS processor state, algorithmic routing/reset, editor construction and bypass\n";
   return 0;
  }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}

@@ -43,6 +43,8 @@ public:
  std::atomic<float> meterL{0},meterR{0};
  // 0=not prepared, 1=waiting for Impulse edits, 2=building, 3=ready, 4=error.
  std::atomic<int> modelStatus{0};
+ // 1: missing bank, 2: invalid bank / engine construction failure.
+ std::atomic<int> modelError{0};
  std::atomic<int> editorWidth{1470};
  std::atomic<int> activeAlgorithm{0};
 private:
@@ -64,6 +66,10 @@ private:
  Prepared* active=nullptr; Prepared* old=nullptr;
  std::atomic<Prepared*> pending{nullptr},retired{nullptr};
  int fadeRemaining=0,fadeLength=1;
+ // Audio-thread owned failure memo: never rebuild a known failing offline
+ // request on every block. A new prepare or parameter change retries it.
+ int offlineFailedMode=-1;
+ r7::Params offlineFailedParams{};
  // Initialized before starting the loader; only read by that loader.
  int initialRequestMode=0;
  r7::Params initialRequestParams{};
@@ -71,6 +77,7 @@ private:
  std::mutex impulseBankMutex;
  std::unique_ptr<r7imp::Bank> impulseBank;
  std::filesystem::path impulseBankPath;
+ bool preparedForAudio=false; // host serialises prepare/release/process
  double fs=96000;int block=512;
  juce::AudioBuffer<float> dry,input,newWet,oldWet;
  juce::SmoothedValue<float> gainSm,wetSm,onSm;

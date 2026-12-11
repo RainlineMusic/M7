@@ -251,7 +251,7 @@ void R7Editor::control(const char* name,float x,float y,float w,float h,bool rot
  addAndMakeVisible(*zone);zones.push_back({std::move(zone),{x-w*.5f,y-h*.5f,w,h}});
 }
 void R7Editor::resized(){
- if(!restoringSize&&getWidth()>=980&&getWidth()<=1960){p.editorWidth.store(getWidth());R7Processor::setSharedWindowWidth(getWidth());}
+ if(!restoringSize&&getWidth()>=980&&getWidth()<=1960){p.editorWidth.store(getWidth());if(getWidth()!=R7Processor::sharedWindowWidth())R7Processor::setSharedWindowWidth(getWidth());}
  float sx=getWidth()/1960.f,sy=getHeight()/225.f;
  for(auto& z:zones)z.zone->setBounds(juce::Rectangle<float>(z.logical.getX()*sx,z.logical.getY()*sy,z.logical.getWidth()*sx,z.logical.getHeight()*sy).toNearestInt());
 }
@@ -287,9 +287,9 @@ std::pair<juce::String,juce::String> R7Editor::lines()const{
  if(juce::Time::getMillisecondCounterHiRes()<overlayUntil){if(overlayParameter=="input")return {"Input Gain",juce::String(p.value("input"),1)+" dB"};if(overlayParameter=="wet")return {"Wet Mix",juce::String(p.value("wet"),1)+" %"};}
  if(juce::Time::getMillisecondCounterHiRes()<overlayUntil&&overlayParameter=="empty")return {"Quick Preset","Empty Slot"};
  if(juce::Time::getMillisecondCounterHiRes()<overlayUntil&&overlayParameter=="full")return {"User Bank","Full"};
- if(p.modelStatus.load()==4&&R7Processor::sharedAlgorithm()==1)return {"Impulse Error","No bank found"};
+ if(mode==Mode::program&&p.modelStatus.load()==4&&R7Processor::sharedAlgorithm()==1)return {"Impulse Error",p.modelError.load()==1?"No bank found":"Invalid bank"};
  if(mode==Mode::edit)return {r7::descriptors[edit].label,formatted(edit)};
- if(mode==Mode::system){switch(system){case 0:return {"Wet Mix",juce::String(p.value("wet"),1)+" %"};case 1:return {"Input Gain",juce::String(p.value("input"),1)+" dB"};case 2:return {"Motion",R7Processor::sharedMotion()?"Motion on":"Motion off"};case 3:return {"Display Level",juce::String(displayNames[displayPending])+(displayPending!=R7Processor::sharedDisplayLevel()?" *":"")};case 4:return {"Theme",themeNames[juce::jlimit(0,3,theme)]};case 5:{const bool changed=algorithmPending!=R7Processor::sharedAlgorithm();return {changed?"Algorithm *":"Algorithm",algorithmPending==0?"Algorithmic Beta":"Impulse"};}default:return {"Model status",p.modelStatus.load()==4?(R7Processor::sharedAlgorithm()==1?"No bank found":"DSP error"):p.modelStatus.load()==1?"Impulse pending":p.modelStatus.load()==2?"DSP loading":p.modelStatus.load()==3?(p.activeAlgorithm.load()==1?"Impulse DSP":"Algorithmic Beta"):"Not prepared"};}}
+ if(mode==Mode::system){switch(system){case 0:return {"Wet Mix",juce::String(p.value("wet"),1)+" %"};case 1:return {"Input Gain",juce::String(p.value("input"),1)+" dB"};case 2:return {"Motion",R7Processor::sharedMotion()?"Motion on":"Motion off"};case 3:return {"Display Level",juce::String(displayNames[displayPending])+(displayPending!=R7Processor::sharedDisplayLevel()?" *":"")};case 4:return {"Theme",themeNames[juce::jlimit(0,3,theme)]};case 5:{const bool changed=algorithmPending!=R7Processor::sharedAlgorithm();return {changed?"Algorithm *":"Algorithm",algorithmPending==0?"Algorithmic Beta":"Impulse"};}default:return {"Model status",p.modelStatus.load()==4?(p.modelError.load()==1?"No bank found":"DSP error"):p.modelStatus.load()==1?"Impulse pending":p.modelStatus.load()==2?"DSP loading":p.modelStatus.load()==3?(p.activeAlgorithm.load()==1?"Impulse DSP":"Algorithmic Beta"):"Not prepared"};}}
  if(mode==Mode::recall)return {"Recall Preset",R7Processor::programName(browsedProgram)+" ?"};
  if(mode==Mode::store){const bool blink=((juce::Time::getMillisecondCounter()/500)&1)==0;return {"Store Preset",saveName+(blink?"_":" ")};}
  const int program=browsedProgram;
@@ -343,7 +343,7 @@ void R7Editor::action(const juce::String& id){
  if(id=="prev")select(-1);else if(id=="next")select(1);
  else if(id=="display"){if(mode==Mode::store)showNameEditor();else showPresetBrowser();return;}
  else if(id=="prog"){if(mode==Mode::program)browsedProgram=p.getCurrentProgram();mode=Mode::program;syncProgram();}else if(id=="edit")mode=Mode::edit;else if(id=="system"){mode=Mode::system;displayPending=R7Processor::sharedDisplayLevel();algorithmPending=R7Processor::sharedAlgorithm();}
- else if(id=="reg")mode=Mode::recall;else if(id=="store"){mode=Mode::store;saveName.clear();}
+ else if(id=="reg"){browsedProgram=p.getCurrentProgram();mode=Mode::recall;}else if(id=="store"){mode=Mode::store;saveName.clear();}
  else if(id=="enter"){
   if(mode==Mode::program){syncProgram();loadBrowsedProgram(browsedProgram);}
   else if(mode==Mode::recall)loadBrowsedProgram(browsedProgram);
@@ -354,7 +354,7 @@ void R7Editor::action(const juce::String& id){
  }
  else if(id.startsWith("favorite")){
   slot=juce::jlimit(0,3,id.getTrailingIntValue()-1);const int program=R7Processor::favoritePreset(slot);
-  if(program>=r7::userBankFirst&&R7Processor::programName(program)=="(Empty)"){showValue("empty");}
+  if(program>=r7::userBankFirst&&!p.getUserPreset(program-r7::userBankFirst).valid){showValue("empty");}
   else loadBrowsedProgram(program);mode=Mode::program;
  }
 
