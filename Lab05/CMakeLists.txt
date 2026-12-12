@@ -1,0 +1,28 @@
+cmake_minimum_required(VERSION 3.22)
+project(R7Lab05 VERSION 0.5.0 LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+enable_testing()
+add_subdirectory("${JUCE_DIR}" "${CMAKE_BINARY_DIR}/JUCE")
+juce_add_plugin(R7Lab
+ COMPANY_NAME "Rainline Music" BUNDLE_ID "com.rainlinemusic.r7lab05"
+ PLUGIN_MANUFACTURER_CODE Rnln PLUGIN_CODE Rl05
+ PRODUCT_NAME "R7 Verb Lab 05" FORMATS VST3 VST3_CATEGORIES Fx Reverb
+ IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE COPY_PLUGIN_AFTER_BUILD FALSE)
+foreach(i RANGE 1 8)
+ list(APPEND profiles "P${i}.r7m" "P${i}.lf")
+endforeach()
+juce_add_binary_data(Profiles SOURCES ${profiles})
+target_sources(R7Lab PRIVATE Plugin.cpp)
+if(MSVC)
+ set_source_files_properties(Plugin.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2;/bigobj")
+endif()
+target_compile_definitions(R7Lab PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+target_link_libraries(R7Lab PRIVATE Profiles juce::juce_audio_processors PUBLIC juce::juce_recommended_config_flags)
+juce_add_console_app(R7FormatSmoke PRODUCT_NAME "R7 Format Smoke")
+target_sources(R7FormatSmoke PRIVATE ../Tests/FormatSmoke.cpp)
+target_compile_definitions(R7FormatSmoke PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
+target_link_libraries(R7FormatSmoke PRIVATE juce::juce_audio_processors PUBLIC juce::juce_recommended_config_flags)
+add_dependencies(R7FormatSmoke R7Lab_VST3)
+get_target_property(r7_vst3_file R7Lab_VST3 JUCE_PLUGIN_ARTEFACT_FILE)
+add_test(NAME Lab05VST3Load COMMAND R7FormatSmoke "${r7_vst3_file}")

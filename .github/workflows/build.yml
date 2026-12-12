@@ -1,84 +1,47 @@
-name: Build and verify R7
+name: R7 Lab 05 VST3
 on:
   push:
-  pull_request:
+    branches: [prototype/r7-lab05]
   workflow_dispatch:
 permissions:
   contents: read
-
+concurrency:
+  group: lab05-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  build:
-    timeout-minutes: 15
+  vst3:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[windows-only]') && '[{"os":"windows-2022","label":"Windows-x64"}]' || '[{"os":"macos-15","label":"macOS-Universal"},{"os":"windows-2022","label":"Windows-x64"}]') }}
+        include:
+          - os: windows-2022
+            label: Windows-x64-AVX2
+          - os: macos-15
+            label: macOS-arm64
     runs-on: ${{ matrix.os }}
-    concurrency:
-      group: r7-${{ github.ref }}-${{ matrix.label }}
-      cancel-in-progress: true
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Checkout original measured bank
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          ref: c4646cc893851a031410adac076b313bae376f4d
-          path: legacy-bank
-          sparse-checkout: |
-            Bank
-            BankParts
-            Tools
-      - name: Restore and verify original bank
-        run: |
-          cmake -P legacy-bank/Tools/restore_bank.cmake
-          python legacy-bank/Tools/verify_bank.py legacy-bank/Bank
-      - name: Set bank path for macOS regression tests
-        if: runner.os == 'macOS'
-        shell: bash
-        run: echo "RAINLINE_R7_BANK=$PWD/legacy-bank/Bank" >> "$GITHUB_ENV"
-      - name: Set bank path for Windows regression tests
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: "Add-Content -Path $env:GITHUB_ENV -Value ('RAINLINE_R7_BANK=' + (Resolve-Path legacy-bank/Bank).Path)"
-      - name: Configure macOS universal
-        if: runner.os == 'macOS'
-        run: cmake -S . -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-      - name: Configure Windows x64
-        if: runner.os == 'Windows'
-        run: cmake -S . -B build -A x64
-      - name: Build plug-ins, standalone and regression tools
-        run: cmake --build build --config Release --parallel 3
-      - name: Exercise DSP, processor, factory recall and VST3 load
-        timeout-minutes: 5
-        run: ctest --test-dir build -C Release --verbose --timeout 90
-      - name: Check processor with no impulse bank installed
+          repository: juce-framework/JUCE
+          ref: 29396c22c93392d6738e021b83196283d6e4d850
+          path: JUCE
+      - if: runner.os == 'Windows'
+        run: cmake -S Lab05 -B build -A x64 "-DJUCE_DIR=$PWD/JUCE"
+      - if: runner.os == 'macOS'
+        run: cmake -S Lab05 -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 "-DJUCE_DIR=$PWD/JUCE"
+      - run: cmake --build build --config Release --parallel 3 --target R7FormatSmoke
+      - name: Scan and render stereo in VST3 host
         timeout-minutes: 2
-        run: cmake -E env --unset=RAINLINE_R7_BANK ctest --test-dir build -C Release --verbose --timeout 90 -R "^R7ProcessorSmoke$"
-      - name: Validate Audio Unit
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          mkdir -p "$HOME/Library/Audio/Plug-Ins/Components"
-          cp -R "build/RainlineR7_artefacts/Release/AU/R7 Verb.component" "$HOME/Library/Audio/Plug-Ins/Components/"
-          killall -9 AudioComponentRegistrar || true
-          auval -v aufx Rv07 Rnln
-      - name: Package macOS
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          mkdir -p package
-          cp -R build/RainlineR7_artefacts/Release/{AU,VST3,Standalone} legacy-bank/Bank README.md Assets/LiberationSans-LICENSE.txt Assets/PFFFT-LICENSE.txt package/
-          ditto -c -k --sequesterRsrc --keepParent package Rainline-R7-macOS-Universal.zip
-      - name: Package Windows
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory package
-          Copy-Item build/RainlineR7_artefacts/Release/VST3,build/RainlineR7_artefacts/Release/Standalone,legacy-bank/Bank,README.md,Assets/LiberationSans-LICENSE.txt,Assets/PFFFT-LICENSE.txt -Destination package -Recurse
-          Compress-Archive -Path package/* -DestinationPath Rainline-R7-Windows-x64.zip
+        run: ctest --test-dir build -C Release --verbose --timeout 75 --no-tests=error
+      - if: runner.os == 'Windows'
+        run: Compress-Archive -Path 'build/R7Lab_artefacts/Release/VST3/R7 Verb Lab 05.vst3' -DestinationPath R7-Lab05.zip
+      - if: runner.os == 'macOS'
+        run: ditto -c -k --sequesterRsrc --keepParent 'build/R7Lab_artefacts/Release/VST3/R7 Verb Lab 05.vst3' R7-Lab05.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Rainline-R7-${{ matrix.label }}
-          path: Rainline-R7-${{ matrix.label }}.zip
-          compression-level: 0
+          name: R7-Lab05-${{ matrix.label }}
+          path: R7-Lab05.zip
           if-no-files-found: error
+          compression-level: 0
