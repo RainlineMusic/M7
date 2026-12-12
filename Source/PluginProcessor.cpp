@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "BinaryData.h"
 #include "HardwareParameters.h"
 #include <cmath>
 #include <cstdlib>
@@ -22,7 +23,7 @@ struct SharedPreferences {
   width.store(juce::jlimit(980,1960,file.getIntValue("windowWidth",1470)));
   theme.store(juce::jlimit(0,3,file.getIntValue("theme",0)));
   display.store(juce::jlimit(0,4,file.getIntValue("displayLevel",3)));
-  algorithm.store(juce::jlimit(0,1,file.getIntValue("algorithm",1)));
+  algorithm.store(juce::jlimit(0,2,file.getIntValue("algorithm",1)));
   motion.store(juce::jlimit(0,1,file.getIntValue("motion",1)));
   const int defaults[4]={17,44,89,121};
   for(int i=0;i<4;++i){const int n=file.getIntValue("favorite"+juce::String(i),defaults[i]);favorites[size_t(i)].store(n>=0&&n<R7Processor::programCount?n:defaults[i]);}
@@ -57,7 +58,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout R7Processor::makeLayout(){
  layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"power",1},"Power",true));
  layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"motion",1},"Field motion",true,juce::AudioParameterBoolAttributes().withAutomatable(false)));
  layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"displayLevel",1},"Display Level",juce::StringArray{"Dim","1","2","3","Bright"},3,juce::AudioParameterChoiceAttributes().withAutomatable(false)));
- layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"algorithm",1},"Algorithm",juce::StringArray{"Algorithmic Beta","Impulse"},sharedAlgorithm(),juce::AudioParameterChoiceAttributes().withAutomatable(false)));
+ layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"algorithm",1},"Algorithm",juce::StringArray{"Algorithmic Beta","Impulse","Lab 05"},sharedAlgorithm(),juce::AudioParameterChoiceAttributes().withAutomatable(false)));
+ layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"labProfile",1},"Lab 05 Profile",juce::StringArray{"Auto","Gold Hall","Deep Stone","Studio A","Small Room","Medium & Dark","Snare Plate A","Late Base","Early Base"},0));
  return layout;
 }
 R7Processor::R7Processor():AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true).withOutput("Output",juce::AudioChannelSet::stereo(),true)),
@@ -65,6 +67,7 @@ R7Processor::R7Processor():AudioProcessor(BusesProperties().withInput("Input",ju
  for(int i=0;i<r7::Count;++i)param[i]=state.getRawParameterValue(r7::descriptors[i].id);
  for(size_t i=0;i<r7::banks.size();++i)rememberedPrograms[i].store(r7::banks[i].first);
  loadProgram(r7::labPrograms + 10);
+ labProfile=state.getRawParameterValue("labProfile");
  inGain=state.getRawParameterValue("input");wet=state.getRawParameterValue("wet");power=state.getRawParameterValue("power");motion=state.getRawParameterValue("motion");algorithmMode=state.getRawParameterValue("algorithm");
  editorWidth.store(sharedWindowWidth());setValue("displayLevel",float(sharedDisplayLevel()));setValue("motion",float(sharedMotion()));setValue("algorithm",float(sharedAlgorithm()));
 }
@@ -103,12 +106,47 @@ std::filesystem::path findBank(){
  return {};
 }
 }
-void R7Processor::Prepared::process(const r7::Params& p,const float* l,const float* r,int n,float* a,float* b,float motion) noexcept {
+void R7Processor::Prepared::process(int program,int profile,const r7::Params& p,const float* l,const float* r,int n,float* a,float* b,float motion) noexcept {
+ if(lab){
+  const auto& base=r7::factoryPrograms[program>=0&&program<148?program:10].params;
+  int j=profile-1;
+  if(j<0){
+   if(program<32)j=0;
+   else if(program<56)j=5;
+   else if(program<92)j=program==62?1:program==56?2:base[r7::RT]<=.65f?3:2;
+   else if(program<114)j=1;
+   else if(program<129)j=4;
+   else j=0;
+  }
+  const float decay=std::clamp(p[r7::RT]/base[r7::RT],.5f,2.f);
+  const float tail=std::clamp(1.f+(base[r7::Mix]-p[r7::Mix])/20.f,0.f,2.f);
+  lab->process(j,l,r,n,a,b,decay,tail);
+  return;
+ }
  if(algorithm){algorithm->setParams(p);algorithm->process(l,r,n,a,b,motion);}else impulse->process(l,r,n,a,b,motion);
 }
 std::unique_ptr<R7Processor::Prepared> R7Processor::prepareEngine(int mode,const r7::Params& p){
  auto e=std::make_unique<Prepared>();e->mode=mode;e->params=p;
  if(mode==1){auto path=findBank();if(path.empty())throw MissingBank();std::lock_guard<std::mutex> lock(impulseBankMutex);if(!impulseBank||impulseBankPath!=path){impulseBank=std::make_unique<r7imp::Bank>(path);impulseBankPath=path;}auto result=impulseBank->build(p),variance=impulseBank->build(p,true);e->impulse=std::make_unique<r7imp::MotionEngine>(result.ir,variance.ir,fs,block);if(e->impulse->latency()!=0)throw std::runtime_error("Unexpected convolution latency");}
+ else if(mode==2){
+        const double rate=fs;
+        if(rate<32000||rate>192000)throw std::runtime_error("Unsupported Lab 05 rate");
+        auto d=std::make_unique<lab5::Core>(rate);
+        const double seconds[]={2.25,1.8,.875,.6,1.125,1.8,2.4,.55};
+        const float levels[]={.35924854f,.21302029f,.3314942f,.35924854f,.25018377f,.22175862f,.27f,0};
+        for(int i=0;i<8;i++){
+            auto read=[i](const char* suffix){
+                int size=0;
+                auto id="P"+std::to_string(i+1)+suffix;
+                auto* data=R7Artwork::getNamedResource(id.c_str(),size);
+                if(!data||size<1)throw std::runtime_error("missing profile");
+                return std::istringstream(std::string(data,size));
+            };
+            auto a=read("_r7m"),b=read("_lf");
+            d->load(i,a,b,seconds[i],levels[i],i==2?1920:i==7?0:3840);
+        }
+        e->lab=std::move(d);
+ }
  else {e->algorithm=std::make_unique<r7::Engine>(r7::calibration::Tuning{},true);e->algorithm->prepare(fs,p);}
  return e;
 }
@@ -207,8 +245,8 @@ void R7Processor::processBlock(juce::AudioBuffer<float>& buffer,juce::MidiBuffer
    pL=std::max(pL,std::abs(il[i]));pR=std::max(pR,std::abs(ir[i]));
   }
   auto* l=buffer.getWritePointer(0,pos);auto* r=buffer.getWritePointer(1,pos);
-  active->process(params,il,ir,n,newWet.getWritePointer(0),newWet.getWritePointer(1),moving);
-  if(old)old->process(params,il,ir,n,oldWet.getWritePointer(0),oldWet.getWritePointer(1),moving);
+  active->process(getCurrentProgram(),int(labProfile->load()),params,il,ir,n,newWet.getWritePointer(0),newWet.getWritePointer(1),moving);
+  if(old)old->process(getCurrentProgram(),int(labProfile->load()),params,il,ir,n,oldWet.getWritePointer(0),oldWet.getWritePointer(1),moving);
   for(int i=0;i<n;++i){
    const float w=wetSm.getNextValue()*onSm.getNextValue();
    float a=newWet.getSample(0,i),b=newWet.getSample(1,i);
@@ -226,7 +264,7 @@ void R7Processor::setSharedTheme(int v){v=juce::jlimit(0,3,v);shared().theme.sto
 int R7Processor::sharedDisplayLevel(){return shared().display.load(std::memory_order_relaxed);}
 void R7Processor::setSharedDisplayLevel(int v){v=juce::jlimit(0,4,v);shared().display.store(v,std::memory_order_relaxed);shared().set("displayLevel",v);}
 int R7Processor::sharedAlgorithm(){return shared().algorithm.load(std::memory_order_relaxed);}
-void R7Processor::setSharedAlgorithm(int v){v=juce::jlimit(0,1,v);shared().algorithm.store(v,std::memory_order_relaxed);shared().set("algorithm",v);}
+void R7Processor::setSharedAlgorithm(int v){v=juce::jlimit(0,2,v);shared().algorithm.store(v,std::memory_order_relaxed);shared().set("algorithm",v);}
 int R7Processor::sharedMotion(){return shared().motion.load(std::memory_order_relaxed);}
 void R7Processor::setSharedMotion(int v){v=v?1:0;shared().motion.store(v,std::memory_order_relaxed);shared().set("motion",v);}
 int R7Processor::favoritePreset(int slot){return slot<0||slot>=4?0:shared().favorites[size_t(slot)].load(std::memory_order_relaxed);}

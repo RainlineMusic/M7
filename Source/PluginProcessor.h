@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "Engine.h"
+#include "../Lab05/Core.h"
 #include "Impulse/Engine.h"
 #include "FactoryPrograms.h"
 #include "ProgramNavigation.h"
@@ -54,14 +55,16 @@ private:
  std::atomic<float>* inGain{};std::atomic<float>* wet{};std::atomic<float>* power{};std::atomic<float>* motion{};
  struct Prepared {
   int mode=0; r7::Params params{};
+  std::unique_ptr<lab5::Core> lab;
   std::unique_ptr<r7::Engine> algorithm;
   std::unique_ptr<r7imp::MotionEngine> impulse;
-  void process(const r7::Params&,const float*,const float*,int,float*,float*,float) noexcept;
-  void reset() noexcept {if(algorithm)algorithm->reset();if(impulse)impulse->reset();}
+  void process(int,int,const r7::Params&,const float*,const float*,int,float*,float*,float) noexcept;
+  void reset() noexcept {if(lab)lab->reset();if(algorithm)algorithm->reset();if(impulse)impulse->reset();}
  };
  std::unique_ptr<Prepared> prepareEngine(int,const r7::Params&);
  void run() override;
  int requestedMode() const noexcept {return sharedAlgorithm();}
+ std::atomic<float>* labProfile{};
  std::atomic<float>* algorithmMode{};
  Prepared* active=nullptr; Prepared* old=nullptr;
  std::atomic<Prepared*> pending{nullptr},retired{nullptr};

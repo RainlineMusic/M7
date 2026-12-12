@@ -1,10 +1,12 @@
-# R7 Verb 0.5.3
+# R7 Verb 0.5.4
 
 Rainline Music stereo reverb plugin. The editor follows the R7 hardware-style panel.
 
 ## Engine modes
 
-The System menu selects one of two modes:
+The System menu selects one of three modes:
+
+- **Lab 05**: embedded eight-profile algorithm. System > Lab 05 Profile selects Auto or a fixed profile. Auto maps factory programs by family, using Gold Hall for user slots and Spaces. Reverb Time scales decay (0.5–2x), Early/Reverb Mix offsets tail gain relative to factory settings. Other hardware edit parameters and Motion are not modeled in this mode. Supported rates 32–192 kHz.
 
 - **Impulse** (default): plays the measured bank and rebuilds after 400 ms without parameter edits. The previous wet engine stays active during rebuild and crossfades to the completed result. In 0.5.1, the True Stereo convolution shares input FFTs across its coherent and Motion paths and spreads tail FFT work across audio blocks. 0.5.2 uses native PFFFT SIMD spectra on Windows/Linux and supports head partitions up to 2048 samples. No kernel truncation, gain normalisation, added latency, or change to the Motion envelope.
 - **Algorithmic Beta**: the recursive modal DSP engine. It does not load or play impulse responses. On x86-64 with AVX2/FMA, the same double-precision modal recurrence now processes time tiles to reuse states in CPU registers.

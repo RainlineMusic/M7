@@ -142,6 +142,9 @@ int main(int argc,char** argv){
   press("system");press("next");press("next"); // from Display Level to Algorithm
   press("encoder",juce::KeyPress::upKey);check(int(p.value("algorithm"))==0,"algorithm committed before Enter");
   press("enter");check(int(p.value("algorithm"))==1,"New selection failed");
+  press("encoder",juce::KeyPress::upKey);check(p.value("algorithm")==1,"Lab premature commit");
+  press("enter");check(p.value("algorithm")==2,"Lab selection failed");
+  press("encoder",juce::KeyPress::downKey);press("enter");
   for(int width:{980,1960,1470,1250}){
    ed->setSize(width,juce::roundToInt(width*225./1960.));
    check(p.editorWidth.load()==width,"editor size not recorded");
@@ -165,7 +168,7 @@ int main(int argc,char** argv){
   // Offline mode switch must be immediate; each mode must generate finite wet output.
   p.setValue("power",1);p.setValue("wet",100);p.setValue("motion",0);p.setCurrentProgram(1);
   p.releaseResources();
-  for(int mode=0;mode<2;++mode){
+  for(int mode=0;mode<3;++mode){
    if(mode==1&&std::getenv("RAINLINE_R7_BANK")==nullptr)continue;
    R7Processor::setSharedAlgorithm(mode);p.setValue("algorithm",float(mode));p.prepareToPlay(96000,256);
    check(p.modelStatus.load()==3&&p.activeAlgorithm.load()==mode,"mode preparation failed");

@@ -1,0 +1,102 @@
+#pragma once
+#include "compact.h"
+#include <memory>
+#include <sstream>
+#include <locale>
+namespace lab5 {
+using lab4::Engine;
+// Rate conversion only. Each phase is a normalized windowed sinc.
+struct Converter {
+    float table[512][48]{},buf[2][2048]{};
+    void setup(double ratio) {
+        double f=std::min(1.,ratio)*.96;
+        for(int p=0;p<512;p++){
+            double sum=0;
+            for(int i=0;i<48;i++){
+                double x=i-23-p/512.,u=3.141592653589793*x;
+                sum+=table[p][i]=float((x==0?f:sin(f*u)/u)*(.42+.5*cos(u/24)+.08*cos(u/12)));
+            }
+            for(auto& a:table[p])a/=float(sum);
+        }
+    }
+    void put(int64_t n,float a,float b){buf[0][n&2047]=a;buf[1][n&2047]=b;}
+    float get(int c,double t)const{
+        int64_t k=int64_t(floor(t*512+.5));int p=int(k&511);
+        auto start=(k-p)/512-23;
+        float v=0;for(int i=0;i<48;i++)v+=buf[c][(start+i)&2047]*table[p][i];return v;
+    }
+    void clear(){for(auto& channel:buf)for(auto& x:channel)x=0;}
+};
+struct Core {
+    double rate,ratio;
+    Converter up,down;
+    std::unique_ptr<Engine> dsp[8];
+    double rt[8]{};float gain[8]{};
+    int64_t inPos=0,outPos=0;
+    int active=-1,next=-1,fade=0;
+    float dec=1,level=1;
+    explicit Core(double fs):rate(fs),ratio(96000./fs){
+        if(!(fs>=32000 && fs<=192000))throw std::runtime_error("unsupported rate");
+        up.setup(ratio);down.setup(1./ratio);
+    }
+    void load(int j,std::istream& modes,std::istream& bass,double sec,float g,int lag){
+        bass.imbue(std::locale::classic());
+        auto e=std::make_unique<Engine>(modes,sec,g,lag);e->bass(bass);
+        if(rate!=96000){
+            // Absorb the fixed SRC delay into the measured propagation delays.
+            for(auto& path:e->groups)for(auto& a:path)a.delay-=144;
+            for(auto& a:e->low)a.d-=144;
+        }
+        rt[j]=sec;gain[j]=g;dsp[j]=std::move(e);
+    }
+    void reset(){
+        if(active>=0)dsp[active]->reset();
+        if(next>=0)dsp[next]->reset();
+        active=next=-1;fade=0;inPos=outPos=0;up.clear();down.clear();
+    }
+    void render(int j,float*l,float*r,int n,float*a,float*b){
+        auto& e=*dsp[j];e.gain=gain[j]*level;
+        if(gain[j]!=0)for(auto& z:e.tail.line)z.g=float(exp(-6.90775528*z.z.size()/(96000.*rt[j]*dec)));
+        e.process(l,r,n,a,b);
+    }
+    void internal(int j,float*l,float*r,int n,float*a,float*b,float decay,float tail){
+        if(active<0){active=j;dec=decay;level=tail;}
+        const float k=1.f-expf(-n/2400.f);
+        dec+=(decay-dec)*k;level+=(tail-level)*k;
+        if(next<0&&active!=j){next=j;fade=0;}
+        render(active,l,r,n,a,b);
+        if(next>=0){
+            float x[512],y[512];render(next,l,r,n,x,y);
+            for(int i=0;i<n;++i){
+                float p=std::min(1.f,++fade/4800.f);
+                a[i]+=p*(x[i]-a[i]);b[i]+=p*(y[i]-b[i]);
+            }
+            if(fade>=4800){dsp[active]->reset();active=next;next=-1;}
+        }
+    }
+    void process(int j,const float*l,const float*r,int n,float*a,float*b,float decay=1,float tail=1){
+        float x[512],y[512],u[512],v[512];
+        while(n>0){
+            int m=std::min(160,n);
+            if(rate==96000){
+                std::copy_n(l,m,x);std::copy_n(r,m,y);internal(j,x,y,m,a,b,decay,tail);
+            }else{
+                for(int i=0;i<m;i++)up.put(inPos+i,l[i],r[i]);
+                int count=int(std::ceil((inPos+m)*ratio)-outPos);
+                for(int i=0;i<count;i++){
+                    double t=(outPos+i-96)/ratio;
+                    x[i]=up.get(0,t);y[i]=up.get(1,t);
+                }
+                if(count)internal(j,x,y,count,u,v,decay,tail);
+                for(int i=0;i<count;i++)down.put(outPos+i,u[i],v[i]);
+                for(int i=0;i<m;i++){
+                    double t=(inPos+i)*ratio-48;
+                    a[i]=down.get(0,t);b[i]=down.get(1,t);
+                }
+                inPos+=m;outPos+=count;
+            }
+            n-=m;l+=m;r+=m;a+=m;b+=m;
+        }
+    }
+};
+}
