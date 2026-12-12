@@ -79,7 +79,10 @@ struct Core {
             line.low.set(p[LFC],lo/peak,mid/peak);
             line.high.set(p[HFC],peak,peak*(hi/mid));
         }
-        e.bassGain=std::pow(10.f,p[VLF]*.05f);
+        // The fitted modes and FDN also carry sub-bass. Apply the shelf
+        // once to their sum, with 120 Hz as the modal VLF transition.
+        const float sub=std::pow(10.f,p[VLF]*.05f);
+        for(auto& filter:e.vlf)filter.set(120.f/std::sqrt(sub),sub,1.f);
         for(auto& path:e.low)for(int i=0;i<16;++i){
             const double hz=28+6*i,w=hz*6.283185307179586/96000.;
             const double low=1./(1.+std::pow(hz/p[LFC],4.));

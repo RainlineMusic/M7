@@ -47,6 +47,19 @@ int main(){
         if(residual(render(early),render(changed))!=0)throw std::runtime_error("delay leaked to early");
         auto late=p;late[Mix]=0;changed=late;changed[ERoll]=80;changed[ESelect]=26;
         if(residual(render(late),render(changed))!=0)throw std::runtime_error("early leaked to late");
+        auto bassEnergy=[](const Audio& signal){
+            double energy=0;
+            for(int ch=0;ch<2;ch++){
+                double x=0,y=0;
+                for(int i=0;i<n;++i){
+                    x+=.01*(signal[ch*n+i]-x);y+=.01*(x-y);energy+=y*y;
+                }
+            }
+            return energy;
+        };
+        changed=late;changed[VLF]=-20;
+        if(bassEnergy(render(changed))>.5*bassEnergy(render(late)))
+            throw std::runtime_error("insufficient VLF attenuation");
         auto off=p;off[DLevel]=-60;changed=off;changed[DTime]=996;changed[DMod]=10;
         if(residual(render(off),render(changed))!=0)throw std::runtime_error("disabled delay");
         changed=p;changed[DMod]=10;changed[Mod]=10;

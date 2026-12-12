@@ -120,7 +120,7 @@ struct Bass {
             c[i]=r*cos(z);s[i]=r*sin(z);
         }
     }
-    void process(const float* in,float* out,int n,float scale){
+    void process(const float* in,float* out,int n){
         for(int i=0;i<n;++i){
             double a=0;
             #pragma omp simd reduction(+:a)
@@ -129,12 +129,13 @@ struct Bass {
                 y[j]=s[j]*x[j]+c[j]*y[j];x[j]=t;
                 a+=u[j]*t-v[j]*y[j];
             }
-            out[i]+=scale*float(a);
+            out[i]+=float(a);
         }
     }
 };
 struct Engine {
- Bass low[4];float bassGain=1;
+ Bass low[4];
+ Tail::Shelf vlf[2];
  void bass(std::istream& f){for(auto& path:low)path.load(f);}
  std::vector<Group> groups[4];std::vector<float> hist[2];int pos=0;
  Tail tail;float gain;int lag;float wet[2][4096]{};
@@ -151,6 +152,7 @@ struct Engine {
     for(auto& l:low)for(int i=0;i<16;++i)l.x[i]=l.y[i]=0;
     for(auto& channel:wet)for(auto& v:channel)v=0;
     for(auto& v:tail.fb)v=0;
+    for(auto& filter:vlf)filter.z=0;
     auto clear=[](Tail::Line& l){std::fill(l.z.begin(),l.z.end(),0.f);l.lp=0;l.p=0;l.low.z=l.high.z=0;l.offset=-1;};
     for(auto& line:tail.line)clear(line);
     for(auto& channel:tail.ap)for(auto& line:channel)clear(line);
@@ -186,7 +188,10 @@ struct Engine {
             float vl,vr;tail.tick(wet[0][q],wet[1][q],vl,vr);
             a[i]+=gain*vl;b[i]+=gain*vr;
         }
-        for(int j=0;j<4;++j)if(low[j].d)low[j].process(hist[j/2].data()+65536+pos-low[j].d,j%2?b:a,m,bassGain);
+        for(int j=0;j<4;++j)if(low[j].d)low[j].process(hist[j/2].data()+65536+pos-low[j].d,j%2?b:a,m);
+        if(tail.edited)for(int i=0;i<m;i++){
+            a[i]=vlf[0].tick(a[i]);b[i]=vlf[1].tick(b[i]);
+        }
         pos=(pos+m)&65535;n-=m;l+=m;r+=m;a+=m;b+=m;
     }
  }
