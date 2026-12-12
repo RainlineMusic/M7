@@ -47,7 +47,7 @@ int main(){
         if(residual(render(early),render(changed))!=0)throw std::runtime_error("delay leaked to early");
         auto late=p;late[Mix]=0;changed=late;changed[ERoll]=80;changed[ESelect]=26;
         if(residual(render(late),render(changed))!=0)throw std::runtime_error("early leaked to late");
-        auto bassEnergy=[](const Audio& signal){
+        auto bassEnergy=[&](const Audio& signal){
             double energy=0;
             for(int ch=0;ch<2;ch++){
                 double x=0,y=0;
