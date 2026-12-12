@@ -51,39 +51,68 @@ struct Group {
 #endif
 };
 struct Tail {
+ // One-pole shelf, bilinear transform. Both endpoint gains are bounded
+ // by unity, so the two cascaded shelves cannot boost the feedback loop.
+ struct Shelf {
+    float a=0,b=1,c=0,z=0;
+    void set(float hz,float lo,float hi){
+        float k=std::tan(3.14159265f*hz/96000.f);
+        a=(1-k)/(1+k);b=(hi+k*lo)/(1+k);c=(k*lo-hi)/(1+k);
+    }
+    float tick(float x){float y=b*x+z;z=c*x+a*y;return y;}
+ };
  struct Line {
+    Shelf low,high;
+    int nominal=0,target=0;
+    float offset=-1;
+    float readRoom(float x){
+        if(offset<0)offset=float(target);
+        offset+=std::clamp(float(target)-offset,-.125f,.125f);
+        const int i=int(offset);
+        int q=p+i;
+        if(q>=int(z.size()))q-=int(z.size());
+        const int next=q+1==int(z.size())?0:q+1;
+        const float y=z[q]+(offset-i)*(z[next]-z[q]);
+        tick(x);
+        return y;
+    }
     std::vector<float> z;int p=0;float g=0,lp=0;
     float tick(float x){float v=z[p];z[p]=x;if(++p==int(z.size()))p=0;return v;}
  };
+ float scatter=.64f,co=.70710678f,si=.70710678f;
+ bool edited=false;
  Line line[8],ap[2][4];float fb[8]{};
  explicit Tail(double rt){
     int d[]={1619,2039,2411,2777,2893,3307,3707,3822};
     for(int i=0;i<8;i++){
-        line[i].z.resize(d[i]);line[i].g=exp(-6.90775528*d[i]/(96000.*rt));
+        line[i].nominal=d[i];line[i].z.resize(d[i]+d[i]/2);line[i].target=d[i]/2;line[i].g=exp(-6.90775528*d[i]/(96000.*rt));
         int ad[]={113,307,463,809,149,251,521,733};ap[i/4][i%4].z.resize(ad[i]);
     }
  }
  void tick(float l,float r,float& a,float& b){
     float x[2]={l,r};
     for(int j=0;j<2;j++)for(auto& f:ap[j]){
-        float z=f.z[f.p]-.64f*x[j];f.tick(x[j]+.64f*z);x[j]=z;
+        float z=f.z[f.p]-scatter*x[j];f.tick(x[j]+scatter*z);x[j]=z;
     }
     for(int i=0;i<8;i++){
-        auto& f=line[i];float v=f.tick(fb[i]+x[i&1]*.5f);
-        f.lp+=.65f*(v-f.lp);fb[i]=f.lp*f.g;
+        auto& f=line[i];float v=f.readRoom(fb[i]+x[i&1]*.5f);
+        f.lp+=.65f*(v-f.lp);fb[i]=edited?f.high.tick(f.low.tick(f.lp)):f.lp*f.g;
     }
     for(int m=1;m<8;m*=2)for(int j=0;j<8;j+=2*m)for(int k=j;k<j+m;k++){
-        float t=fb[k];fb[k]+=fb[k+m];fb[k+m]=t-fb[k+m];
+        float t=fb[k],u=fb[k+m];
+        fb[k]=co*t+si*u;fb[k+m]=si*t-co*u;
     }
-    for(float& v:fb)v*=.35355339059f;
+
     a=fb[3];b=fb[6];
  }
 };
 struct Bass {
+    double seconds=1;
     double c[16]{},s[16]{},u[16]{},v[16]{},x[16]{},y[16]{};int d=0;
     void load(std::istream& f){
         double rt;
         if(!(f>>d>>rt)||d<256||d>48000||!(rt>.1&&rt<10))throw std::runtime_error("invalid LF");
+        seconds=rt;
         for(double& a:u)if(!(f>>a)||!(fabs(a)<1))throw std::runtime_error("bad weight");
         for(double& a:v)if(!(f>>a)||!(fabs(a)<1))throw std::runtime_error("bad weight");
         for(int i=0;i<16;++i){
@@ -91,7 +120,7 @@ struct Bass {
             c[i]=r*cos(z);s[i]=r*sin(z);
         }
     }
-    void process(const float* in,float* out,int n){
+    void process(const float* in,float* out,int n,float scale){
         for(int i=0;i<n;++i){
             double a=0;
             #pragma omp simd reduction(+:a)
@@ -100,12 +129,12 @@ struct Bass {
                 y[j]=s[j]*x[j]+c[j]*y[j];x[j]=t;
                 a+=u[j]*t-v[j]*y[j];
             }
-            out[i]+=float(a);
+            out[i]+=scale*float(a);
         }
     }
 };
 struct Engine {
- Bass low[4];
+ Bass low[4];float bassGain=1;
  void bass(std::istream& f){for(auto& path:low)path.load(f);}
  std::vector<Group> groups[4];std::vector<float> hist[2];int pos=0;
  Tail tail;float gain;int lag;float wet[2][4096]{};
@@ -122,7 +151,7 @@ struct Engine {
     for(auto& l:low)for(int i=0;i<16;++i)l.x[i]=l.y[i]=0;
     for(auto& channel:wet)for(auto& v:channel)v=0;
     for(auto& v:tail.fb)v=0;
-    auto clear=[](Tail::Line& l){std::fill(l.z.begin(),l.z.end(),0.f);l.lp=0;l.p=0;};
+    auto clear=[](Tail::Line& l){std::fill(l.z.begin(),l.z.end(),0.f);l.lp=0;l.p=0;l.low.z=l.high.z=0;l.offset=-1;};
     for(auto& line:tail.line)clear(line);
     for(auto& channel:tail.ap)for(auto& line:channel)clear(line);
  }
@@ -157,7 +186,7 @@ struct Engine {
             float vl,vr;tail.tick(wet[0][q],wet[1][q],vl,vr);
             a[i]+=gain*vl;b[i]+=gain*vr;
         }
-        for(int j=0;j<4;++j)if(low[j].d)low[j].process(hist[j/2].data()+65536+pos-low[j].d,j%2?b:a,m);
+        for(int j=0;j<4;++j)if(low[j].d)low[j].process(hist[j/2].data()+65536+pos-low[j].d,j%2?b:a,m,bassGain);
         pos=(pos+m)&65535;n-=m;l+=m;r+=m;a+=m;b+=m;
     }
  }

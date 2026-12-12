@@ -6,12 +6,15 @@
 #include <vector>
 #include <cstddef>
 
+namespace lab5 { struct Core; }
 namespace r7 {
 // Standalone, sample-streaming DSP. All storage is allocated in prepare().
 // No JUCE, impulse assets, convolution or file IO in this engine.
 class Engine final {
 public:
     explicit Engine(const calibration::Tuning& t = {}, bool newLate=false) : tuning(t), useModal(newLate) {}
+    // The owning processor keeps the profile data alive until release.
+    void attachLab(lab5::Core* core,int index) noexcept { lab=core; profile=index; }
     void prepare(double sampleRate, const Params& initial);
     void reset() noexcept;
     void setParams(const Params&) noexcept;
@@ -82,6 +85,10 @@ private:
     std::array<Biquad,2> earlyRolloff;
     std::array<std::array<Biquad,3>,2> lateRolloff;
     calibration::Tuning tuning;
+    lab5::Core* lab=nullptr;
+    int profile=0;
+    float phaseLab=0;
+    std::array<Delay,2> propagation;
     bool useModal=false; ModalLate modal;
     Params wanted=defaults(),current=defaults();
     float fs=48000, outputScale=1, eGain=0,lGain=0,vGain=0,delayGain=0,motion=1;

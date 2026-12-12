@@ -1,4 +1,5 @@
 #include "Engine.h"
+#include "../Lab05/Core.h"
 #include "Calibration.h"
 #include "HardwareParameters.h"
 #include <algorithm>
@@ -181,12 +182,12 @@ void Engine::prepare(double rate,const Params& initial) {
     if(!std::isfinite(rate)||rate<8000||rate>384000)throw std::invalid_argument("Unsupported sample rate");
     fs=float(rate);outputScale=std::sqrt(fs/96000.f);prepared=false;
     setParams(initial);current=wanted;
-    if(useModal){
-        // The modal model is a complete measured late field. Do not allocate
-        // or run the unused FDN, early, VLF, EQ, and delay networks in this mode.
-        modal.prepare(rate);modal.configure(current);prepared=true;reset();return;
+    if(useModal&&!lab)modal.prepare(rate);
+    if(lab)for(auto& d:propagation)d.prepare(fs*.04f);
+    for(int i=0;i<4;++i){
+        early[i].prepare(fs,11+i*17);
+        if(!useModal)late[i].prepare(fs,101+i*29);
     }
-    for(int i=0;i<4;++i){early[i].prepare(fs,11+i*17);late[i].prepare(fs,101+i*29);}
     for(int i=0;i<2;++i){vlf[i].prepare(fs,251+i*101);predelay[i].prepare(fs*.505f);}
     for(auto& voice:voices)voice.d.prepare(fs*1.12f);
     update(true);prepared=true;reset();
@@ -197,7 +198,8 @@ void Engine::setParams(const Params& p) noexcept {
 void Engine::reset() noexcept {
     if(!prepared)return;
     current=wanted;update(true);untilControl=0;first=true;motion=1;
-    if(useModal){modal.configure(current);modal.reset();return;}
+    if(lab){phaseLab=0;for(auto& d:propagation)d.reset();}
+    else if(useModal)modal.reset();
     for(auto& n:early)n.reset();
     for(auto& n:late)n.reset();
     for(auto& n:vlf)n.reset();
@@ -215,7 +217,13 @@ void Engine::update(bool immediate) noexcept {
         for(int i=0;i<Count;++i){float d=wanted[i]-current[i];current[i]=std::abs(d)<.0001f?wanted[i]:current[i]+t*d;}
     }
     const auto& p=current;
-    if(useModal){modal.configure(current);return;}
+    if(useModal&&!lab){
+        auto settings=current;
+        settings[Pre]=0; // Pre Delay is shared with Lab, applied once before Delay.
+        modal.configure(settings);
+    }
+    if(lab)for(auto& d:propagation)
+        d.configure(fs*.001f*(2.f+current[Size]*.62f),immediate);
     const float size=p[Size],diff=p[Diff]*.1f,dens=p[Dens]*.1f,rt=p[RT];
     const int ep=std::min(30,int(p[ESelect]));const float frac=p[ESelect]-float(ep);
     const auto& a=tuning.earlyProfiles[ep];const auto& b=tuning.earlyProfiles[ep+1];
@@ -235,7 +243,7 @@ void Engine::update(bool immediate) noexcept {
         // The measured V1 late high-band field is nearly repeatable when
         // modulation is off. No deep chorus; moving delay is intentionally tiny.
         float mod=p[Mod]<-.5f?0:.0015f+.0015f*(p[Mod]+1);
-        late[i].configure(fs,rt*tuning.lateRtScale,lf,hf,p[LFC],hfCross,
+        if(!useModal)late[i].configure(fs,rt*tuning.lateRtScale,lf,hf,p[LFC],hfCross,
             lateLine,.83f,lateDiffuse,tuning.lateLeadMs,.22f+.78f*dens,mod,.31f,immediate,.105f);
     }
     for(int i=0;i<2;++i){
@@ -258,7 +266,7 @@ void Engine::update(bool immediate) noexcept {
             +std::pow((size-12.f)/3.f,2.f)+std::pow((p[Diff]-5.f)/2.f,2.f)
             +std::pow((p[Dens]-5.f)/2.f,2.f)+std::pow((p[HF]-1.f)/.12f,2.f)
             +std::pow(std::log(p[LF])/.25f,2.f)+std::pow(p[VLF]/5.f,2.f)
-            +std::pow((p[Mod]+1.f)/2.f,2.f);
+            +(lab?0.f:std::pow((p[Mod]+1.f)/2.f,2.f));
         const float measured=std::exp(-.5f*distance);
         // Interpolate the stable first-order coefficients; all poles remain
         // inside the unit circle during parameter changes.
@@ -305,20 +313,8 @@ void Engine::couple(std::array<float,lines>& a,std::array<float,lines>& b,float 
 void Engine::process(const float* l,const float* r,int n,float* ol,float* orr,float motionEnabled) noexcept {
     if(!prepared){std::fill_n(ol,n,0.f);std::fill_n(orr,n,0.f);return;}
     motionEnabled=limit(motionEnabled,0,1);
-    if(useModal){
-        if(first){current=wanted;modal.configure(current);motion=motionEnabled;first=false;}
-        const float mStep=1/(fs*.025f);
-        for(int s=0;s<n;){
-            if(untilControl<=0){if(current!=wanted)update(false);untilControl=controlPeriod;}
-            const int count=std::min(n-s,untilControl);float moving[controlPeriod];
-            for(int j=0;j<count;++j){motion+=limit(motionEnabled-motion,-mStep,mStep);moving[j]=motion;}
-            modal.process(l+s,r+s,moving,count,ol+s,orr+s);
-            const float mixGain=.5f*(level(earlyMixLevel(current[Mix]))+level(reverbMixLevel(current[Mix])));
-            for(int j=0;j<count;++j){ol[s+j]*=mixGain;orr[s+j]*=mixGain;}
-            s+=count;untilControl-=count;
-        }
-        return;
-    }
+    float drive[2][controlPeriod],moving[controlPeriod];
+    int tile=0;
     if(first){current=wanted;update(true);motion=motionEnabled;first=false;}
     const float mStep=1/(fs*.025f);
     for(int s=0;s<n;++s){
@@ -339,10 +335,20 @@ void Engine::process(const float* l,const float* r,int n,float* ol,float* orr,fl
             extra[(i/2)%2]+=sign(unsigned(i*37+5))*.5f*y;
         }
         for(int i=0;i<2;++i)lateIn[i]+=delayGain*extra[i];
+        if(useModal){
+            if(lab){
+                const float depth=current[Mod]<0?0:fs*.0001f*(current[Mod]+1)*motion;
+                for(int ch=0;ch<2;ch++)
+                    lateIn[ch]=propagation[ch].tick(lateIn[ch],depth*std::sin(phaseLab+ch*1.57f));
+                phaseLab+=twoPi*.31f/fs;
+                if(phaseLab>=twoPi)phaseLab-=twoPi;
+            }
+            drive[0][tile]=lateIn[0];drive[1][tile]=lateIn[1];moving[tile++]=motion;
+        }
         std::array<std::array<float,lines>,4> ef{},lf{};
         for(int i=0;i<4;++i){early[i].read(ef[i],motion);if(!useModal)late[i].read(lf[i],motion);}
         couple(ef[0],ef[1],.055f);couple(ef[2],ef[3],.055f);
-        couple(lf[0],lf[1],.08f);couple(lf[2],lf[3],.08f);
+        if(!useModal){couple(lf[0],lf[1],.08f);couple(lf[2],lf[3],.08f);}
         float e[2]{},tail[2]{};
         for(int i=0;i<4;++i){
             e[i%2]+=early[i].write(in[i/2],ef[i]);
@@ -355,8 +361,28 @@ void Engine::process(const float* l,const float* r,int n,float* ol,float* orr,fl
             e[i]=earlyLP[i].tick(earlyHP[i].tick(e[i]));tail[i]=lateLP[i].tick(lateHP[i].tick(tail[i]));
             for(int j=0;j<9;++j){e[i]=earlyEQ[i][j].tick(e[i]);tail[i]=lateEQ[i][j].tick(tail[i]);}
             e[i]=earlyRolloff[i].tick(e[i]);
-            for(auto& filter:lateRolloff[i])tail[i]=filter.tick(tail[i]);
+            if(!useModal)for(auto& filter:lateRolloff[i])tail[i]=filter.tick(tail[i]);
             bass[i]=vlfHP[i].tick(vlfOutLP[i].tick(bass[i]));
+        }
+        if(useModal){
+            ol[s]=outputScale*(eGain*e[0]+vGain*bass[0]);
+            orr[s]=outputScale*(eGain*e[1]+vGain*bass[1]);
+            if(untilControl==0||s+1==n){
+                float a[controlPeriod],b[controlPeriod];
+                if(lab)lab->edited(profile,drive[0],drive[1],tile,a,b,current);
+                else modal.process(drive[0],drive[1],moving,tile,a,b);
+                const float gain=level(reverbMixLevel(current[Mix]));
+                for(int k=0;k<tile;k++){
+                    const int index=s+1-tile+k;
+                    if(lab){
+                        for(auto& f:lateRolloff[0])a[k]=f.tick(a[k]);
+                        for(auto& f:lateRolloff[1])b[k]=f.tick(b[k]);
+                    }
+                    ol[index]+=gain*a[k];orr[index]+=gain*b[k];
+                }
+                tile=0;
+            }
+            continue;
         }
         ol[s]=outputScale*(eGain*e[0]+lGain*tail[0]+vGain*bass[0]);
         orr[s]=outputScale*(eGain*e[1]+lGain*tail[1]+vGain*bass[1]);

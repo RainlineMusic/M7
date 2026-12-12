@@ -1,5 +1,6 @@
 #pragma once
 #include "compact.h"
+#include "../Source/Model.h"
 #include <memory>
 #include <sstream>
 #include <locale>
@@ -54,9 +55,52 @@ struct Core {
         if(next>=0)dsp[next]->reset();
         active=next=-1;fade=0;inPos=outPos=0;up.clear();down.clear();
     }
+    r7::Params last[8]{};
+    bool editing=false;
+    void configure(int j,const r7::Params& p){
+        using namespace r7;
+        auto& e=*dsp[j];auto& t=e.tail;
+        auto& old=last[j];
+        if(old[Size]==p[Size]&&old[RT]==p[RT]&&old[LF]==p[LF]&&old[LFC]==p[LFC]&&old[HF]==p[HF]&&
+           old[HFC]==p[HFC]&&old[Diff]==p[Diff]&&old[Dens]==p[Dens]&&old[VLF]==p[VLF])return;
+        old=p;t.edited=true;
+        t.scatter=.39f+.05f*p[Diff];
+        const float angle=.12f+.066539816f*p[Dens];
+        t.co=std::cos(angle);t.si=std::sin(angle);
+        // Fitted profile feedback times relative to the measured preset RT.
+        constexpr float reference[]={1.8f,1.2f,.7f,.6f,.9f,1.2f,2.f,.55f};
+        const double seconds=rt[j]*p[RT]/reference[j];
+        for(auto& line:t.line){
+            const int length=int(std::lround(line.nominal*(1.+.017*(p[Size]-12.))));
+            line.target=int(line.z.size())-length;
+            const double k=-6.90775528*length/(96000.*seconds);
+            const float lo=float(std::exp(k/p[LF])),mid=float(std::exp(k)),hi=float(std::exp(k/p[HF]));
+            const float peak=std::max(lo,mid);
+            line.low.set(p[LFC],lo/peak,mid/peak);
+            line.high.set(p[HFC],peak,peak*(hi/mid));
+        }
+        e.bassGain=std::pow(10.f,p[VLF]*.05f);
+        for(auto& path:e.low)for(int i=0;i<16;++i){
+            const double hz=28+6*i,w=hz*6.283185307179586/96000.;
+            const double low=1./(1.+std::pow(hz/p[LFC],4.));
+            const double decay=path.seconds*p[RT]/reference[j]*std::pow(p[LF],low);
+            const double radius=std::exp(-10./(96000.*decay));
+            path.c[i]=radius*std::cos(w);path.s[i]=radius*std::sin(w);
+        }
+    }
+    void edited(int j,const float*l,const float*r,int n,float*a,float*b,const r7::Params& p){
+        editing=true;
+        configure(j,p);
+        if(active>=0&&active!=j)configure(active,p);
+        if(next>=0&&next!=j)configure(next,p);
+        process(j,l,r,n,a,b);
+    }
     void render(int j,float*l,float*r,int n,float*a,float*b){
         auto& e=*dsp[j];e.gain=gain[j]*level;
-        if(gain[j]!=0)for(auto& z:e.tail.line)z.g=float(exp(-6.90775528*z.z.size()/(96000.*rt[j]*dec)));
+        // P8 has only an early measurement. Supply a synthetic late return
+        // when used as a manual excitation profile with the Edit path.
+        if(editing&&j==7)e.gain=gain[6];
+        if(!editing&&gain[j]!=0)for(auto& z:e.tail.line)z.g=float(exp(-6.90775528*z.nominal/(96000.*rt[j]*dec)));
         e.process(l,r,n,a,b);
     }
     void internal(int j,float*l,float*r,int n,float*a,float*b,float decay,float tail){

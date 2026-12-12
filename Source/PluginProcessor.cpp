@@ -108,20 +108,22 @@ std::filesystem::path findBank(){
 }
 void R7Processor::Prepared::process(int program,int profile,const r7::Params& p,const float* l,const float* r,int n,float* a,float* b,float motion) noexcept {
  if(lab){
-  const auto& base=r7::factoryPrograms[program>=0&&program<148?program:10].params;
+  const int index=program-r7::labPrograms;
   int j=profile-1;
   if(j<0){
-   if(program<32)j=0;
-   else if(program<56)j=5;
-   else if(program<92)j=program==62?1:program==56?2:base[r7::RT]<=.65f?3:2;
-   else if(program<114)j=1;
-   else if(program<129)j=4;
-   else j=0;
+   if(index<0)j=program==6?0:6;
+   else if(index>=r7::factoryProgramCount)j=0;
+   else {
+    const auto& preset=r7::factoryPrograms[index];
+    if(r7::sameText(preset.bank,"Plates"))j=5;
+    else if(r7::sameText(preset.bank,"Rooms"))
+     j=preset.slot==7?1:preset.slot==1?2:preset.params[r7::RT]<=.65f?3:2;
+    else if(r7::sameText(preset.bank,"Chambers"))j=1;
+    else if(r7::sameText(preset.bank,"Ambience"))j=4;
+    else j=0;
+   }
   }
-  const float decay=std::clamp(p[r7::RT]/base[r7::RT],.5f,2.f);
-  const float tail=std::clamp(1.f+(base[r7::Mix]-p[r7::Mix])/20.f,0.f,2.f);
-  lab->process(j,l,r,n,a,b,decay,tail);
-  return;
+  algorithm->attachLab(lab.get(),j);
  }
  if(algorithm){algorithm->setParams(p);algorithm->process(l,r,n,a,b,motion);}else impulse->process(l,r,n,a,b,motion);
 }
@@ -146,6 +148,9 @@ std::unique_ptr<R7Processor::Prepared> R7Processor::prepareEngine(int mode,const
             d->load(i,a,b,seconds[i],levels[i],i==2?1920:i==7?0:3840);
         }
         e->lab=std::move(d);
+        e->algorithm=std::make_unique<r7::Engine>(r7::calibration::Tuning{},true);
+        e->algorithm->attachLab(e->lab.get(),0);
+        e->algorithm->prepare(fs,p);
  }
  else {e->algorithm=std::make_unique<r7::Engine>(r7::calibration::Tuning{},true);e->algorithm->prepare(fs,p);}
  return e;
