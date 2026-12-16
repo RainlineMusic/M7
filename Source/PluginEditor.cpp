@@ -207,13 +207,13 @@ bool PanelControl::keyPressed(const juce::KeyPress& k){
 class R7Editor::EditPanel final : public juce::Component {
     using Item=r7::panel::Item;
     R7Editor& owner;
-    juce::Image enclosure, hardware;
+    juce::Image hardware;
     const Item* active=nullptr;
     int initial=0;
     r7::Params last{};
     float scale() const { return float(getWidth())/1440.f; }
     juce::Point<float> point(const juce::MouseEvent& e) const {
-        return {e.position.x/scale(),e.position.y/scale()+165.f};
+        return {e.position.x/scale(),e.position.y/scale()+147.f};
     }
     const Item* hit(const juce::MouseEvent& e) const {
         auto pos=point(e);
@@ -237,7 +237,6 @@ public:
     explicit EditPanel(R7Editor& o):owner(o) {
         setComponentID("edit-panel");
         setMouseClickGrabsKeyboardFocus(false);
-        enclosure=juce::ImageCache::getFromMemory(R7Artwork::browser_jpg,R7Artwork::browser_jpgSize);
         hardware=juce::ImageCache::getFromMemory(R7Artwork::hardware_jpg,R7Artwork::hardware_jpgSize);
     }
     void refresh(){
@@ -289,27 +288,42 @@ public:
     }
     void paint(juce::Graphics& g) override {
         using namespace r7::panel;
-        g.fillAll(juce::Colour(0xff101011));
-        g.addTransform(juce::AffineTransform::translation(0,-165).scaled(scale()));
-        g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
-        g.drawImage(enclosure,juce::Rectangle<float>(125,179,1190,423));
-        g.setColour(juce::Colour(0xff090909));g.fillRoundedRectangle(138,190,1164,401,3);
-        g.setColour(juce::Colour(0xff212122));g.fillRoundedRectangle(142,194,1156,393,2);
-        juce::Path tip;tip.addTriangle(413,182,427,169,441,182);g.fillPath(tip);
-        for(int x:{527,912}){
-            g.setColour(juce::Colour(0xff090909));g.fillRect(x,194,1,393);
-            g.setColour(juce::Colour(0xff393939));g.fillRect(x+1,194,1,393);
+        // Continue the rack artwork at both sides, then fade its last scanline
+        // into the background. The drawer starts at the lip, above the crop.
+        const int join=juce::roundToInt(getWidth()*225./1960.)-getY();
+        if(owner.plate.isValid()){
+            const auto& image=owner.plate;
+            g.drawImage(image,0,join,getWidth(),getHeight()-join,
+                        0,image.getHeight()-1,image.getWidth(),1);
+            const juce::Colour floorColour(0xff090a0b);
+            g.setGradientFill(juce::ColourGradient(floorColour.withAlpha(0.f),0,float(join),
+                                                   floorColour,0,float(getHeight()),false));
+            g.fillRect(0,join,getWidth(),getHeight()-join);
         }
-        g.setColour(juce::Colour(0xff090909));g.fillRect(142,396,1156,1);
-        g.setColour(juce::Colour(0xff393939));g.fillRect(142,397,1156,1);
+        g.addTransform(juce::AffineTransform::translation(0,-147).scaled(scale()));
+        g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
+        g.setColour(juce::Colour(0xff080809));g.fillRoundedRectangle(118,141,1204,348,6);
+        g.setColour(juce::Colour(0xff343436));g.fillRoundedRectangle(120,141,1200,345,4);
+        juce::ColourGradient tray(juce::Colour(0xff09090b),0,147,juce::Colour(0xff17181a),0,484,false);
+        tray.addColour(.085,juce::Colour(0xff151618));
+        tray.addColour(.24,juce::Colour(0xff1d1e20));
+        tray.addColour(.6,juce::Colour(0xff1b1c1e));
+        g.setGradientFill(tray);g.fillRoundedRectangle(121,141,1198,343,3);
+        for(int x:{519,920}){
+            g.setColour(juce::Colour(0xff0c0c0d));g.fillRect(x,147,1,337);
+            g.setColour(juce::Colour(0xff2a2b2c));g.fillRect(x+1,147,1,337);
+        }
+        g.setColour(juce::Colour(0xff0d0e0f));g.fillRect(122,325,1196,1);
+        g.setColour(juce::Colour(0xff2b2c2d));g.fillRect(122,326,1196,1);
         auto metal=[&](float x,float y,float w,float h,bool knob){
             juce::Graphics::ScopedSaveState save(g);
             juce::Rectangle<float> box(x-w/2,y-h/2,w,h);
-            juce::ColourGradient shadow(juce::Colours::black,x,y+h*.14f,juce::Colours::transparentBlack,x+w*.77f,y+h*.14f,true);
-            shadow.addColour(.62,juce::Colours::black.withAlpha(.74f));
-            g.setGradientFill(shadow);g.fillRect(box.expanded(w*.35f,w*.55f));
+            juce::ColourGradient shadow(juce::Colours::black.withAlpha(.66f),x,y+h*.1f,juce::Colours::transparentBlack,x+w*.87f,y+h*.1f,true);
+            shadow.addColour(.50,juce::Colours::black.withAlpha(.38f));
+            g.setGradientFill(shadow);g.fillRect(box.expanded(w*.4f,w*.7f));
             juce::Path mask;mask.addEllipse(box);g.reduceClipRegion(mask);
             const float sx=w/(knob?90.f:50.f),sy=h/(knob?92.f:32.f);
+            g.setOpacity(.89f);
             g.drawImage(hardware,juce::Rectangle<float>(x-(knob?219.f:867.f)*sx,y-(knob?117.4f:87.f)*sy,1960*sx,225*sy));
         };
         g.setFont(panelFont(16.f));
@@ -396,7 +410,7 @@ void R7Editor::control(const char* name,float x,float y,float w,float h,bool rot
  addAndMakeVisible(*zone);zones.push_back({std::move(zone),{x-w*.5f,y-h*.5f,w,h}});
 }
 int R7Editor::editorHeight(int width) const {
- return juce::roundToInt(editPanel && editPanel->isVisible()?width*620./1440.:width*225./1960.);
+ return juce::roundToInt(editPanel && editPanel->isVisible()?width*502./1440.:width*225./1960.);
 }
 void R7Editor::mouseDown(const juce::MouseEvent& e){
  if(classicOpen && e.getEventRelativeTo(this).position.y<getWidth()*225.f/1960.f){
@@ -411,7 +425,7 @@ void R7Editor::syncEditPanel(){
   const int width=getWidth();
   editPanel->setVisible(expanded);
   restoringSize=true;
-  if(auto* c=getConstrainer())c->setFixedAspectRatio(expanded?1440./620.:1960./225.);
+  if(auto* c=getConstrainer())c->setFixedAspectRatio(expanded?1440./502.:1960./225.);
   setResizeLimits(980,editorHeight(980),1960,editorHeight(1960));
   setSize(width,editorHeight(width));
   restoringSize=false;
@@ -425,7 +439,8 @@ void R7Editor::syncEditPanel(){
 void R7Editor::resized(){
  if(!restoringSize&&getWidth()>=980&&getWidth()<=1960){p.editorWidth.store(getWidth());if(getWidth()!=R7Processor::sharedWindowWidth())R7Processor::setSharedWindowWidth(getWidth());}
  const int rack=juce::roundToInt(getWidth()*225./1960.);
- if(editPanel)editPanel->setBounds(0,rack,getWidth(),std::max(0,getHeight()-rack));
+ const int lip=juce::roundToInt(getWidth()*147./1440.);
+ if(editPanel)editPanel->setBounds(0,lip,getWidth(),std::max(0,getHeight()-lip));
  float sx=getWidth()/1960.f,sy=rack/225.f;
  for(auto& z:zones)z.zone->setBounds(juce::Rectangle<float>(z.logical.getX()*sx,z.logical.getY()*sy,z.logical.getWidth()*sx,z.logical.getHeight()*sy).toNearestInt());
 }

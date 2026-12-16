@@ -130,7 +130,7 @@ int main(int argc,char** argv){
   auto gold=p.parameters();
   for(auto item:r7::panel::items){
    const float scale=panel->getWidth()/1440.f;
-   juce::Point<float> pt{item.x*scale,(item.y-165)*scale};
+   juce::Point<float> pt{item.x*scale,(item.y-147)*scale};
    auto& d=r7::descriptors[item.param];
    const int delta=gold[item.param]>=d.max?-1:1;
    juce::MouseWheelDetails wheel{};
