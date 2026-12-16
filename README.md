@@ -1,4 +1,6 @@
-# Rainline R7 Verb 0.9.1 RC2
+# Rainline R7 Verb 0.9.2 RC3
+
+Fresh instances and host parameter resets use Halls 11 / Gold Hall. Existing session edits are retained. For sessions saved with incorrect startup values, explicitly recall Halls 11 after checking automation.
 
 Stereo convolution reverb for Windows x64 (VST3, AAX Developer, standalone) and macOS Universal (VST3, AU, AAX Developer, standalone). This branch keeps the R7 plug-in ID, 148 factory programs, seven Lab reference programs, 50 User slots, registers and themes. Back up your session and previous binary before testing. Projects previously using Lab 05 or Algorithmic Beta now play through convolution and will sound different. Those two controls and engines have been removed.
 

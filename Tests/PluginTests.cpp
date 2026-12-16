@@ -6,10 +6,67 @@
 #include <cstdlib>
 #include <limits>
 static void check(bool result,const char* msg){if(!result)throw std::runtime_error(msg);}
+static void checkGoldStartup(bool installed){
+ constexpr int gold = r7::labPrograms + 10;
+ const r7::Params expected{1.8f,23,3,1,6000,.7f,6400,1.25f,480,0,19,15200,4,30,20,100,-60,-1};
+ auto verify = [&](R7Processor& processor){
+  check(processor.getCurrentProgram()==gold && processor.getProgramName(gold)=="Halls 11 / Gold Hall","startup program");
+  const auto actual=processor.parameters();
+  for(int j=0;j<r7::Count;++j){
+   auto* param=processor.state.getParameter(r7::descriptors[j].id);
+   if(!param || std::abs(param->convertFrom0to1(param->getDefaultValue())-expected[j])>.004f
+      || std::abs(actual[j]-expected[j])>.004f)
+    throw std::runtime_error(std::string("Gold Hall startup/default mismatch: ")+r7::descriptors[j].id);
+  }
+ };
+ R7Processor fresh;
+ verify(fresh);
+ // Reproduce a host restoring all registered defaults without recalling a program.
+ for(int j=0;j<r7::Count;++j){
+  auto* param=fresh.state.getParameter(r7::descriptors[j].id);
+  param->setValueNotifyingHost(param->getDefaultValue());
+ }
+ verify(fresh);
+ R7Processor manual;
+ manual.setCurrentProgram(0);
+ check(manual.parameters()==r7::defaults(),"Lab Gold Base changed");
+ manual.setCurrentProgram(gold);
+ verify(manual);
+ if(installed){
+  for(auto* processor:{&fresh,&manual}){
+   processor->prepareToPlay(48000,256);
+   check(processor->modelStatus.load()==3 && processor->measured.load(),"Gold Hall measured IR missing");
+  }
+  juce::AudioBuffer<float> a(2,256),b(2,256);
+  juce::MidiBuffer midi;
+  float peak=0,delta=0;
+  for(int k=0;k<410;++k){
+   a.clear();b.clear();
+   if(k==0){a.setSample(0,0,.5f);b.setSample(0,0,.5f);}
+   fresh.processBlock(a,midi);manual.processBlock(b,midi);
+   for(int c=0;c<2;++c)for(int j=0;j<256;++j){
+    const float x=a.getSample(c,j),y=b.getSample(c,j);
+    check(std::isfinite(x)&&std::isfinite(y),"invalid Gold Hall output");
+    if(k>0)peak=std::max(peak,std::abs(x));
+    delta=std::max(delta,std::abs(x-y));
+   }
+  }
+  check(peak>1.e-6f && delta<1.e-6f,"startup audio differs from manual Gold Hall recall");
+  std::cout<<"Gold Hall startup vs recall peak error "<<delta<<" wet peak "<<peak<<std::endl;
+  fresh.releaseResources();manual.releaseResources();
+ }
+ fresh.setValue("size",12);
+ juce::MemoryBlock saved;
+ fresh.getStateInformation(saved);
+ manual.setStateInformation(saved.getData(),int(saved.getSize()));
+ check(manual.getCurrentProgram()==gold && manual.parameters()==fresh.parameters(),"edited Gold Hall state overwritten");
+ std::cout<<"PASS Gold Hall startup, 18 host defaults and edited state"<<std::endl;
+}
 int main(int argc,char** argv){
  try{
   juce::ScopedJuceInitialiser_GUI gui;
   R7Processor::setSharedMotion(0);
+  checkGoldStartup(std::getenv("RAINLINE_R7_BANK")!=nullptr);
   R7Processor p;p.setNonRealtime(true);
   for(int index=r7::labPrograms;index<r7::userBankFirst;++index){
    p.setCurrentProgram(index);auto actual=p.parameters();const auto& preset=r7::factoryPrograms[index-7];

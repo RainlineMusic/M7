@@ -10,6 +10,12 @@
 #include <algorithm>
 static constexpr const char* registerType="R7Register";
 namespace {
+// AAX can reapply the declared parameter defaults after construction.
+// Keep these in sync with program recall, without changing the Lab baseline.
+constexpr int initialFactoryIndex = 10;
+constexpr auto& initialPreset = r7::factoryPrograms[initialFactoryIndex];
+static_assert(r7::sameText(initialPreset.bank, "Halls") && initialPreset.slot == 11
+              && r7::sameText(initialPreset.name, "Gold Hall"));
 struct SharedPreferences {
  juce::CriticalSection lock;
  static juce::PropertiesFile::Options options(){juce::PropertiesFile::Options o;o.applicationName="R7 Verb";o.folderName="Rainline Music";o.filenameSuffix="settings";o.osxLibrarySubFolder="Application Support";o.millisecondsBeforeSaving=-1;return o;}
@@ -50,7 +56,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout R7Processor::makeLayout(){
   const auto& d=r7::descriptors[i];const auto id=r7::Param(i);
   auto range=exactRange(id);
   if(!r7::tableForParam(id).count&&(d.max>=4800||juce::String(d.id)=="rt"))range.setSkewForCentre(std::sqrt(std::max(.01f,d.min)*d.max));
-  layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{d.id,1},d.label,range,d.initial));
+  layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{d.id,1},d.label,range,initialPreset.params[i]));
  }
  layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"input",1},"Input gain",juce::NormalisableRange<float>{-24,12,.1f},0));
  layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"wet",1},"Wet mix",juce::NormalisableRange<float>{0,100,.1f},100));
@@ -63,7 +69,7 @@ R7Processor::R7Processor():AudioProcessor(BusesProperties().withInput("Input",ju
  juce::Thread("R7 engine loader"),state(*this,nullptr,"R7State",makeLayout()){
  for(int i=0;i<r7::Count;++i)param[i]=state.getRawParameterValue(r7::descriptors[i].id);
  for(size_t i=0;i<r7::banks.size();++i)rememberedPrograms[i].store(r7::banks[i].first);
- loadProgram(r7::labPrograms + 10);
+ loadProgram(r7::labPrograms + initialFactoryIndex);
  inGain=state.getRawParameterValue("input");wet=state.getRawParameterValue("wet");power=state.getRawParameterValue("power");motion=state.getRawParameterValue("motion");
  editorWidth.store(sharedWindowWidth());setValue("displayLevel",float(sharedDisplayLevel()));setValue("motion",float(sharedMotion()));
 }
