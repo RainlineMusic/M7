@@ -24,6 +24,12 @@ public:
  void paint(juce::Graphics&)override;void resized()override;
  std::unique_ptr<juce::Component> createPresetBrowserContent();
 private:
+ class EditPanel;
+ std::unique_ptr<EditPanel> editPanel;
+ void mouseDown(const juce::MouseEvent&) override;
+ void syncEditPanel();
+ int editorHeight(int width) const;
+ bool classicOpen=false;
  void timerCallback()override;
  void applyTheme(int);
  enum class Mode{program,edit,system,recall,store};

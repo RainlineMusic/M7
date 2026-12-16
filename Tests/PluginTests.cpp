@@ -1,5 +1,6 @@
 #include "../Source/PluginProcessor.h"
 #include "../Source/PluginEditor.h"
+#include "../Source/EditLayout.h"
 #include <iostream>
 #include <cmath>
 #include <iomanip>
@@ -103,6 +104,51 @@ int main(int argc,char** argv){
    check(c && !c->keyPressed(juce::KeyPress(juce::KeyPress::spaceKey)), "panel consumed space");
    check(!c->getMouseClickGrabsKeyboardFocus(), "panel mouse click grabs focus");
   }
+  // Drive the same UI entry points as the rack controls, including display clicks.
+  const int rackHeight=ed->getHeight(),rackWidth=ed->getWidth();
+  auto* panel=ed->findChildWithID("edit-panel");
+  check(panel!=nullptr,"no Edit extension");
+  R7Processor::setModernEdit(false);
+  press("edit");
+  check(!panel->isVisible(),"Classic opened automatically");
+  press("display");
+  check(panel->isVisible() && ed->getHeight()>rackHeight && ed->getWidth()==rackWidth,"Classic expansion");
+  auto mouse=[](juce::Component* target,juce::Point<float> pt,int count){
+   const auto now=juce::Time::getCurrentTime();
+   return juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(),pt,juce::ModifierKeys::leftButtonModifier,
+                           1,0,0,0,0,target,target,now,pt,now,count,false);
+  };
+  auto rackClick=[&]{ed->mouseDown(mouse(ed.get(),{15,15},1));};
+  rackClick();
+  check(!panel->isVisible() && ed->getHeight()==rackHeight,"Classic did not collapse");
+  press("system");press("prev");press("encoder",juce::KeyPress::upKey);
+  check(R7Processor::modernEdit(),"System Edit Mode");
+  press("edit");press("display");rackClick();
+  check(panel->isVisible(),"Modern closed inside Edit");
+  const auto originalProgram=p.getCurrentProgram();
+  p.loadProgram(r7::labPrograms+10);
+  auto gold=p.parameters();
+  for(auto item:r7::panel::items){
+   const float scale=panel->getWidth()/1440.f;
+   juce::Point<float> pt{item.x*scale,(item.y-165)*scale};
+   auto& d=r7::descriptors[item.param];
+   const int delta=gold[item.param]>=d.max?-1:1;
+   juce::MouseWheelDetails wheel{};
+   wheel.deltaY=float(delta);
+   panel->mouseWheelMove(mouse(panel,pt,1),wheel);
+   auto changed=p.parameters();
+   check(changed[item.param]!=gold[item.param],"Edit wheel failed");
+   panel->mouseDoubleClick(mouse(panel,pt,2));
+   check(p.parameters()==gold,"Edit reset failed");
+   press("encoder",delta>0?juce::KeyPress::upKey:juce::KeyPress::downKey);
+   check(p.parameters()==changed,"Edit step differs from encoder");
+   panel->mouseDoubleClick(mouse(panel,pt,2));
+  }
+  p.loadProgram(originalProgram);
+  press("prog");
+  check(!panel->isVisible() && ed->getHeight()==rackHeight,"Modern did not close");
+  press("system");press("encoder",juce::KeyPress::downKey);press("next");press("prog");
+  check(!R7Processor::modernEdit(),"Classic restore");
   auto h=r7::banks[0],pl=r7::banks[1];
   for(const auto& bank:r7::banks)p.rememberProgram(bank.first);
   p.setCurrentProgram(h.first);
@@ -240,6 +286,9 @@ int main(int argc,char** argv){
   auto user=p.getUserPreset(savedUser-r7::userBankFirst);
   check(user.valid&&std::abs(user.params[r7::RT]-3.2f)<.001f,"User bank parameter persistence");
   check(p.storeCurrentUserPreset("")==savedUser&&R7Processor::programName(savedUser)=="R7_ CHECK","blank overwrite lost preset name");
+  r7::Params userBase;
+  p.setValue("rt",1.f);
+  check(p.programValues(savedUser,userBase)&&std::abs(userBase[r7::RT]-3.2f)<.001f,"User reset base followed edits");
   R7Processor p3;check(R7Processor::programName(savedUser)=="R7_ CHECK","User bank shared between instances");
   check(R7Processor::favoritePreset(0)==17&&R7Processor::favoritePreset(1)==44&&R7Processor::favoritePreset(2)==89&&R7Processor::favoritePreset(3)==121,"factory quick preset defaults");
   R7Processor::setSharedTheme(2);R7Processor::setSharedDisplayLevel(3);R7Processor::setSharedMotion(1);R7Processor::setSharedWindowWidth(1470);

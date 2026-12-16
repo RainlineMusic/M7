@@ -30,6 +30,8 @@ public:
  int storeCurrentUserPreset(const juce::String&);
  UserPreset getUserPreset(int slot) const;
  static int sharedWindowWidth();static void setSharedWindowWidth(int);
+ bool programValues(int, r7::Params&) const;
+ static bool modernEdit();static void setModernEdit(bool);
  static int sharedTheme();static void setSharedTheme(int);
  static int sharedDisplayLevel();static void setSharedDisplayLevel(int);
  static int sharedMotion();static void setSharedMotion(int);

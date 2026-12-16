@@ -20,13 +20,14 @@ struct SharedPreferences {
  juce::CriticalSection lock;
  static juce::PropertiesFile::Options options(){juce::PropertiesFile::Options o;o.applicationName="R7 Verb";o.folderName="Rainline Music";o.filenameSuffix="settings";o.osxLibrarySubFolder="Application Support";o.millisecondsBeforeSaving=-1;return o;}
  juce::StringPairArray cached;
- std::atomic<int> width{1470},theme{0},display{3},motion{1};
+ std::atomic<int> width{1470},theme{0},display{3},motion{1},modern{0};
  std::array<std::atomic<int>,4> favorites{};
  // Keep only plain data at DLL scope. PropertiesFile owns a Timer and
  // ChangeBroadcaster, which must be destroyed before the JUCE module shuts down.
  SharedPreferences(){
   juce::PropertiesFile file(options());cached=file.getAllProperties();
   width.store(juce::jlimit(980,1960,file.getIntValue("windowWidth",1470)));
+  modern.store(file.getBoolValue("modernEdit",false));
   theme.store(juce::jlimit(0,3,file.getIntValue("theme",0)));
   display.store(juce::jlimit(0,4,file.getIntValue("displayLevel",3)));
   motion.store(juce::jlimit(0,1,file.getIntValue("motion",1)));
@@ -259,6 +260,10 @@ void R7Processor::processBlock(juce::AudioBuffer<float>& buffer,juce::MidiBuffer
 }
 int R7Processor::sharedWindowWidth(){return shared().width.load(std::memory_order_relaxed);}
 void R7Processor::setSharedWindowWidth(int v){v=juce::jlimit(980,1960,v);shared().width.store(v,std::memory_order_relaxed);shared().set("windowWidth",v);}
+bool R7Processor::modernEdit(){return shared().modern.load()!=0;}
+void R7Processor::setModernEdit(bool modern){
+ if(shared().modern.exchange(int(modern))!=int(modern))shared().set("modernEdit",int(modern));
+}
 int R7Processor::sharedTheme(){return shared().theme.load(std::memory_order_relaxed);}
 void R7Processor::setSharedTheme(int v){v=juce::jlimit(0,3,v);shared().theme.store(v,std::memory_order_relaxed);shared().set("theme",v);}
 int R7Processor::sharedDisplayLevel(){return shared().display.load(std::memory_order_relaxed);}
@@ -311,14 +316,19 @@ int R7Processor::bankSelection(int bank) const noexcept {
 void R7Processor::rememberProgram(int program) noexcept {
  if(program>=0&&program<programCount)rememberedPrograms[size_t(r7::bankForProgram(program))].store(program);
 }
-void R7Processor::loadProgram(int i){
- if(i<0||i>=programCount)return;
- auto p=r7::defaults();
+bool R7Processor::programValues(int i,r7::Params& p) const{
+ if(i<0||i>=programCount)return false;
+ p=r7::defaults();
  if(i==1)p[r7::Mix]=0;
  switch(i){case 2:p[r7::Mix]=40;break;case 3:p[r7::RT]=.5f;break;case 4:p[r7::RT]=8;break;case 5:p[r7::RT]=30;break;
  case 6:p[r7::RT]=1.8f;p[r7::Size]=23;p[r7::Pre]=30;p[r7::Diff]=3;p[r7::Dens]=1;p[r7::Mod]=4;p[r7::Roll]=6000;p[r7::ESelect]=19;p[r7::ERoll]=15200;p[r7::HF]=.7f;p[r7::HFC]=6400;p[r7::LF]=1.25f;p[r7::LFC]=480;break;default:break;}
- if(i>=r7::userBankFirst){auto u=getUserPreset(i-r7::userBankFirst);if(!u.valid)return;p=u.params;}
+ if(i>=r7::userBankFirst){auto u=getUserPreset(i-r7::userBankFirst);if(!u.valid)return false;p=u.params;}
  else if(i>=r7::labPrograms)p=r7::factoryPrograms[i-r7::labPrograms].params;
+ return true;
+}
+void R7Processor::loadProgram(int i){
+ r7::Params p;
+ if(!programValues(i,p))return;
  for(int j=0;j<r7::Count;++j)setValue(r7::descriptors[j].id,p[j]);
  currentProgram.store(i);rememberProgram(i);programChange.fetch_add(1);
 }
