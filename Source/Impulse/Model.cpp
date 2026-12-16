@@ -8,6 +8,8 @@
 #include <stdexcept>
 #include <limits>
 #include <cstring>
+#include <complex>
+#include <locale>
 namespace r7imp {
 namespace {
 constexpr double pi=3.141592653589793, log60=6.907755278982137;
@@ -108,19 +110,32 @@ std::vector<std::string> split(std::string s,char delim){std::vector<std::string
 uint32_t u32(const unsigned char* b){return uint32_t(b[0])|uint32_t(b[1])<<8|uint32_t(b[2])<<16|uint32_t(b[3])<<24;}
 }
 Bank::Bank(const std::filesystem::path& p):root(p){
- std::ifstream f(root/"manifest.tsv");if(!f)return;
- std::string s;std::getline(f,s);
+ readManifest(root/"manifest.tsv",false);
+ if(anchors.empty())throw std::runtime_error("Empty bank");
+ readManifest(root/"Extra"/"extra.tsv",true);
+}
+void Bank::readManifest(const std::filesystem::path& path,bool extra){
+ std::ifstream f(path);if(!f)return;
+ auto number=[](const std::string& value){
+  std::istringstream input(value);input.imbue(std::locale::classic());
+  float x=0;if(!(input>>x)||!std::isfinite(x))throw std::runtime_error("Bad bank value");
+  return x;
+ };
+ std::string s;if(!extra)std::getline(f,s);
  while(std::getline(f,s)){
   auto v=split(s,'\t');const bool legacy=v.size()==4+19;if(!legacy&&v.size()!=4+Count)throw std::runtime_error("Bad R7 manifest");
   Anchor a;a.id=v[0];a.mode=v[1];a.frames=size_t(std::stoull(v[2]));a.source=v[3];
-  if(a.id.size()!=4||a.id[0]!='a'||a.frames==0||a.frames>captureRate*70u)throw std::runtime_error("Invalid R7 anchor");
+  if(a.id.size()!=4||a.id[0]!='a'||a.id.find_first_not_of("0123456789",1)!=std::string::npos||a.frames==0||a.frames>captureRate*70u)throw std::runtime_error("Invalid R7 anchor");
   if(legacy){
-   for(int i=0;i<14;++i)a.p[i]=std::stof(v[4+i]);
-   a.p[Mix]=mixPositionFromPair(std::stof(v[4+14]),std::stof(v[4+15]));
-   a.p[DTime]=std::stof(v[4+16]);a.p[DLevel]=std::stof(v[4+17]);a.p[DMod]=std::stof(v[4+18]);
-  }else for(int i=0;i<Count;++i)a.p[i]=std::stof(v[4+i]);
+   for(int i=0;i<14;++i)a.p[i]=number(v[4+i]);
+   a.p[Mix]=mixPositionFromPair(number(v[4+14]),number(v[4+15]));
+   a.p[DTime]=number(v[4+16]);a.p[DLevel]=number(v[4+17]);a.p[DMod]=number(v[4+18]);
+  }else for(int i=0;i<Count;++i)a.p[i]=number(v[4+i]);
   for(int i=0;i<Count;++i){if(!std::isfinite(a.p[i]))throw std::runtime_error("Invalid anchor parameter");a.p[i]=snapParamValue(Param(i),a.p[i]);}
-  anchors.push_back(std::move(a));
+  if(extra){
+   if(a.mode!="full")throw std::runtime_error("Expected full capture");
+   a.id="Extra/"+a.id;extras.push_back(std::move(a));
+  }else anchors.push_back(std::move(a));
  }
 }
 Kernel Bank::load(const Anchor& a,bool motion)const{
@@ -245,6 +260,29 @@ Kernel Bank::late(const Params& p,bool motion)const{
    for(auto& c:h.ch)for(size_t i=0;i<c.size()&&i<blocks*step;++i){size_t b=i/step;float t=float(i%step)/step;c[i]*=ratio[b]+t*(ratio[std::min(b+1,blocks-1)]-ratio[b]);}
   }
  }
+ // Structural distance can select the same anchor for several Mod
+ // positions. Transfer the measured modulated late field continuously,
+ // retaining the chosen size/RT path as the main contribution.
+ if(p[Mod]>=0&&!eq(a.p[Mod],p[Mod])){
+  const Anchor *lo=nullptr,*hi=nullptr;
+  for(const auto& b:anchors)if(b.mode=="struct"&&b.p[Mod]>=0){
+   if(b.p[Mod]<=p[Mod]&&(!lo||b.p[Mod]>lo->p[Mod]))lo=&b;
+   if(b.p[Mod]>=p[Mod]&&(!hi||b.p[Mod]<hi->p[Mod]))hi=&b;
+  }
+  if(lo&&hi){
+   auto field=load(*lo,motion);
+   if(lo!=hi)field=blend(std::move(field),load(*hi,motion),(p[Mod]-lo->p[Mod])/(hi->p[Mod]-lo->p[Mod]));
+   if(!motion)add(field,early(lo->p,false),-1.f);
+   else for(auto& c:field.ch)for(size_t i=0;i<c.size()&&i<14400;++i)c[i]*=std::clamp((float(i)-5760.f)/8640.f,0.f,1.f);
+   shape(field,lo->p,p,false);
+   const double ref=energy(h),modulated=energy(field);
+   if(ref>1e-16&&modulated>1e-16){
+    scale(field,float(std::sqrt(ref/modulated)));
+    const float weight=a.p[Mod]<0?.06f+.025f*p[Mod]:std::min(.5f,.25f*std::abs(a.p[Mod]-p[Mod]));
+    h=blend(std::move(h),std::move(field),weight);
+   }
+  }
+ }
  return h;
 }
 Kernel Bank::delay(const Params& p,const Kernel& lateField)const{
@@ -298,6 +336,39 @@ Result Bank::build(Params p,bool motion)const{
  if(!valid())throw std::runtime_error("No R7 Bank/manifest.tsv");
  for(int i=0;i<Count;++i)p[i]=snapParamValue(Param(i),p[i]);
  if(p[DLevel]<-20.5f)p[DLevel]=-60;
+ // Optional direct captures are full fields. Keep them out of the
+ // isolated early/late search. A single take cannot identify variance.
+ const Anchor* nearestCapture=nullptr;double score=1.;
+ for(const auto& a:extras){
+  if(motion&&!std::filesystem::exists(root/(a.id+".motion.r7ir")))continue;
+  if(same(a.p,p))return {load(a,motion),a.source,true};
+  const auto& q=a.p;
+  const double distance=std::abs(p[Size]-q[Size])/4.+std::abs(p[Diff]-q[Diff])/3.
+    +std::abs(p[Dens]-q[Dens])/3.+std::abs(p[Mod]-q[Mod])/3.
+    +std::abs(p[ESelect]-q[ESelect])/2.+logr(p[RT],q[RT])/.65
+    +std::abs(p[Mix]-q[Mix])/10.;
+  if(distance<score){nearestCapture=&a;score=distance;}
+ }
+ if(!nearestCapture)return components(p,motion);
+ const auto& q=nearestCapture->p;
+ // Complementary time windows sum to unity at the measured settings.
+ // The early/late split is an estimate, never a separate measured stem.
+ auto e=load(*nearestCapture,motion);
+ const auto pre=shiftMs(q[Pre]);
+ Kernel l;l.resize(e.size()>pre?e.size()-pre:1);
+ for(int c=0;c<4;++c)for(size_t i=pre;i<e.size();++i){
+  const float u=std::clamp((float(i-pre)-960.f)/5760.f,0.f,1.f);
+  const float v=e.ch[c][i]*u*u*(3.f-2.f*u);
+  l.ch[c][i-pre]=v;e.ch[c][i]-=v;
+ }
+ shape(e,q,p,true);shape(l,q,p,false);
+ add(l,delay(p,l));
+ scale(e,mix(earlyMixLevel(p[Mix]))/mix(earlyMixLevel(q[Mix])));
+ add(e,l,mix(reverbMixLevel(p[Mix]))/mix(reverbMixLevel(q[Mix])),shiftMs(p[Pre]));
+ if(score>0)e=blend(std::move(e),components(p,motion).ir,float(score));
+ return {std::move(e),"Capture with estimated edits",false};
+}
+Result Bank::components(Params p,bool motion)const{
  const Anchor* match=nullptr;int count=0;Kernel sum;
  for(const auto& a:anchors)if(same(a.p,p)){
   if(!match)match=&a;

@@ -20,7 +20,7 @@ int main(int argc, char** argv)
     juce::OwnedArray<juce::PluginDescription> types;
     std::cout << "Scan VST3\n";
     format.findAllTypesForFile(types, juce::File(argv[1]).getFullPathName());
-    if (types.size() != 1) return 3;
+    if (types.size() != 1 || types[0]->name != "R7 Verb") return 3;
     juce::String error;
     std::cout << "Instantiate VST3\n";
     auto plugin = format.createInstanceFromDescription(*types[0], 48000, 127, error);

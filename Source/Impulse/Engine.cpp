@@ -140,10 +140,14 @@ struct Stage {
  void processHead(const float* l,const float* r,int n,Channels& output)noexcept{
   if(pos==0){accum.clear();any=false;if(parts>1)addPartition(accum,1,write);}
   capture(l,r,n);transformInput();
-  const bool previous=any;work.copyFrom(accum);
-  addPartition(work,0,write);
+  const bool previous=any;
+  // On the last slice the partial sum is dead after the inverse FFT.
+  // Reuse it directly, avoiding a spectrum copy on aligned host blocks.
+  auto& target=pos+n==p?accum:work;
+  if(pos+n!=p)work.copyFrom(accum);
+  addPartition(target,0,write);
   for(int o=0;o<outputs;++o){
-   if(any)inverse(work.at(o));else std::fill_n(scratch.data(),2*p,0.f);
+   if(any)inverse(target.at(o));else std::fill_n(scratch.data(),2*p,0.f);
    for(int j=0;j<n;++j)output[o][j]=scratch[pos+j]+overlap[o][pos+j];
    if(pos+n==p)std::copy_n(scratch.data()+p,p,overlap[o].data());
   }
@@ -188,7 +192,16 @@ public:
  Matrix(const Kernel& coherent,const Kernel& fluctuation,double fs,int maxBlock)
  :block(std::min(2048,juce::nextPowerOfTwo(std::max(1,maxBlock)))),outputs(hasMotion(fluctuation)?4:2){
   if(!coherent.size()||!std::isfinite(fs)||fs<=0)throw std::runtime_error("Invalid engine parameters");
-  const auto h=resample(coherent,fs),m=outputs==4?resample(fluctuation,fs):Channels{};
+  // At the capture rate the stage constructors can read the original
+  // channels directly, avoiding a full extra copy of long true-stereo IRs.
+  const bool native=juce::approximatelyEqual(double(captureRate),fs);
+  Channels converted,variation;
+  if(!native){
+   converted=resample(coherent,fs);
+   if(outputs==4)variation=resample(fluctuation,fs);
+  }
+  const auto& h=native?coherent.ch:converted;
+  const auto& m=(native&&outputs==4)?fluctuation.ch:variation;
   const size_t length=std::max(h[0].size(),m[0].size());
   head=std::make_unique<Stage>(block,length>size_t(block)?2:1,outputs,0,h,m,0);
   // Up to 8192 samples per tail partition. Larger IRs use 16384 to keep the

@@ -1,7 +1,5 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
-#include "Engine.h"
-#include "../Lab05/Core.h"
 #include "Impulse/Engine.h"
 #include "FactoryPrograms.h"
 #include "ProgramNavigation.h"
@@ -34,7 +32,6 @@ public:
  static int sharedWindowWidth();static void setSharedWindowWidth(int);
  static int sharedTheme();static void setSharedTheme(int);
  static int sharedDisplayLevel();static void setSharedDisplayLevel(int);
- static int sharedAlgorithm();static void setSharedAlgorithm(int);
  static int sharedMotion();static void setSharedMotion(int);
  static int favoritePreset(int slot);static void setFavoritePreset(int slot,int program);
  static juce::String programName(int index);
@@ -47,36 +44,35 @@ public:
  // 1: missing bank, 2: invalid bank / engine construction failure.
  std::atomic<int> modelError{0};
  std::atomic<int> editorWidth{1470};
- std::atomic<int> activeAlgorithm{0};
+ std::atomic<bool> measured{false};
+ void retryBank() noexcept {retry.fetch_add(1);}
 private:
+ std::atomic<unsigned> retry{0},programChange{0};
  std::atomic<int> currentProgram{0};
  std::array<std::atomic<int>,r7::banks.size()> rememberedPrograms{};
  std::array<std::atomic<float>*,r7::Count> param{};
  std::atomic<float>* inGain{};std::atomic<float>* wet{};std::atomic<float>* power{};std::atomic<float>* motion{};
  struct Prepared {
-  int mode=0; r7::Params params{};
-  std::unique_ptr<lab5::Core> lab;
-  std::unique_ptr<r7::Engine> algorithm;
+  bool motion=false,measured=false;unsigned generation=0;size_t frames=0;
+  r7::Params params{};
   std::unique_ptr<r7imp::MotionEngine> impulse;
-  void process(int,int,const r7::Params&,const float*,const float*,int,float*,float*,float) noexcept;
-  void reset() noexcept {if(lab)lab->reset();if(algorithm)algorithm->reset();if(impulse)impulse->reset();}
+  void reset() noexcept {impulse->reset();}
  };
- std::unique_ptr<Prepared> prepareEngine(int,const r7::Params&);
+ std::unique_ptr<Prepared> prepareEngine(bool,const r7::Params&);
  void run() override;
- int requestedMode() const noexcept {return sharedAlgorithm();}
- std::atomic<float>* labProfile{};
- std::atomic<float>* algorithmMode{};
  Prepared* active=nullptr; Prepared* old=nullptr;
  std::atomic<Prepared*> pending{nullptr},retired{nullptr};
- int fadeRemaining=0,fadeLength=1;
+ int fadeRemaining=0,fadeLength=1,fadeLead=0;
+ std::atomic<bool> reschedule{false};
  // Audio-thread owned failure memo: never rebuild a known failing offline
  // request on every block. A new prepare or parameter change retries it.
- int offlineFailedMode=-1;
+ int offlineFailedMode=-1;unsigned offlineRetry=0;
  r7::Params offlineFailedParams{};
  // Initialized before starting the loader; only read by that loader.
- int initialRequestMode=0;
+ bool initialMotion=false;
  r7::Params initialRequestParams{};
  // Kernel preparation is shared by the worker and offline rendering only.
+ unsigned bankGeneration=0;
  std::mutex impulseBankMutex;
  std::unique_ptr<r7imp::Bank> impulseBank;
  std::filesystem::path impulseBankPath;

@@ -4,3 +4,5 @@
 Bank/manifest.tsv text eol=lf
 Bank/SHA256SUMS text eol=lf
 BankParts/* binary
+Extra/extra.tsv text eol=lf
+Extra/SHA256SUMS text eol=lf

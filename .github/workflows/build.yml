@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build:
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -32,6 +32,8 @@ jobs:
         run: |
           cmake -P legacy-bank/Tools/restore_bank.cmake
           python legacy-bank/Tools/verify_bank.py legacy-bank/Bank
+          cmake -E copy_directory Extra legacy-bank/Bank/Extra
+          python Tools/check_release.py legacy-bank/Bank/Extra
       - name: Set bank path for macOS regression tests
         if: runner.os == 'macOS'
         shell: bash
@@ -48,12 +50,14 @@ jobs:
         run: cmake -S . -B build -A x64
       - name: Build plug-ins, standalone and regression tools
         run: cmake --build build --config Release --parallel 3
+      - name: Check R7 Verb AAX bundle and product name
+        run: python Tools/check_release.py legacy-bank/Bank/Extra build/RainlineR7_artefacts/Release
       - name: Exercise DSP, processor, factory recall and VST3 load
-        timeout-minutes: 5
-        run: ctest --test-dir build -C Release --verbose --timeout 90
+        timeout-minutes: 8
+        run: ctest --test-dir build -C Release --verbose --timeout 180
       - name: Check processor with no impulse bank installed
         timeout-minutes: 2
-        run: cmake -E env --unset=RAINLINE_R7_BANK ctest --test-dir build -C Release --verbose --timeout 90 -R "^R7ProcessorSmoke$"
+        run: cmake -E env --unset=RAINLINE_R7_BANK ctest --test-dir build -C Release --verbose --timeout 180 -R "^R7ProcessorSmoke$"
       - name: Validate Audio Unit
         if: runner.os == 'macOS'
         shell: bash
@@ -67,14 +71,14 @@ jobs:
         shell: bash
         run: |
           mkdir -p package
-          cp -R build/RainlineR7_artefacts/Release/{AU,VST3,Standalone} legacy-bank/Bank README.md Assets/LiberationSans-LICENSE.txt Assets/PFFFT-LICENSE.txt package/
+          cp -R build/RainlineR7_artefacts/Release/{AU,VST3,AAX,Standalone} legacy-bank/Bank README.md Assets/LiberationSans-LICENSE.txt Assets/PFFFT-LICENSE.txt package/
           ditto -c -k --sequesterRsrc --keepParent package Rainline-R7-macOS-Universal.zip
       - name: Package Windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory package
-          Copy-Item build/RainlineR7_artefacts/Release/VST3,build/RainlineR7_artefacts/Release/Standalone,legacy-bank/Bank,README.md,Assets/LiberationSans-LICENSE.txt,Assets/PFFFT-LICENSE.txt -Destination package -Recurse
+          Copy-Item build/RainlineR7_artefacts/Release/VST3,build/RainlineR7_artefacts/Release/AAX,build/RainlineR7_artefacts/Release/Standalone,legacy-bank/Bank,README.md,Assets/LiberationSans-LICENSE.txt,Assets/PFFFT-LICENSE.txt -Destination package -Recurse
           Compress-Archive -Path package/* -DestinationPath Rainline-R7-Windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:

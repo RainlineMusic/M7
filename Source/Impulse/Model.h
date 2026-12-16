@@ -25,7 +25,9 @@ public:
  Result build(Params,bool motion=false)const;
 private:
  std::filesystem::path root;
- std::vector<Anchor> anchors;
+ std::vector<Anchor> anchors,extras;
+ Result components(Params,bool) const;
+ void readManifest(const std::filesystem::path&,bool);
  // Decoded anchors, reused while adjusting or browsing nearby presets.
  // Bank access is serialized by the processor; no cache on the audio thread.
  struct Cached {std::string key;Kernel kernel;size_t bytes;};
