@@ -31,7 +31,8 @@ public:
  UserPreset getUserPreset(int slot) const;
  static int sharedWindowWidth();static void setSharedWindowWidth(int);
  bool programValues(int, r7::Params&) const;
- static bool modernEdit();static void setModernEdit(bool);
+ enum EditMode { Classic, Edit, Always };
+ static int editMode();static void setEditMode(int);
  static int sharedTheme();static void setSharedTheme(int);
  static int sharedDisplayLevel();static void setSharedDisplayLevel(int);
  static int sharedMotion();static void setSharedMotion(int);

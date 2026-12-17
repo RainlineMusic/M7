@@ -20,15 +20,15 @@ struct SharedPreferences {
  juce::CriticalSection lock;
  static juce::PropertiesFile::Options options(){juce::PropertiesFile::Options o;o.applicationName="R7 Verb";o.folderName="Rainline Music";o.filenameSuffix="settings";o.osxLibrarySubFolder="Application Support";o.millisecondsBeforeSaving=-1;return o;}
  juce::StringPairArray cached;
- std::atomic<int> width{1470},theme{0},display{3},motion{1},modern{0};
+ std::atomic<int> width{1470},theme{0},display{3},motion{1},panelMode{1};
  std::array<std::atomic<int>,4> favorites{};
  // Keep only plain data at DLL scope. PropertiesFile owns a Timer and
  // ChangeBroadcaster, which must be destroyed before the JUCE module shuts down.
  SharedPreferences(){
   juce::PropertiesFile file(options());cached=file.getAllProperties();
   width.store(juce::jlimit(980,1960,file.getIntValue("windowWidth",1470)));
-  modern.store(file.getBoolValue("modernEdit",false));
-  theme.store(juce::jlimit(0,3,file.getIntValue("theme",0)));
+  panelMode.store(juce::jlimit(0,2,file.getIntValue("editMode",file.getBoolValue("modernEdit",true)?1:0)));
+  theme.store(file.getIntValue("theme",0)==1?1:0);
   display.store(juce::jlimit(0,4,file.getIntValue("displayLevel",3)));
   motion.store(juce::jlimit(0,1,file.getIntValue("motion",1)));
   const int defaults[4]={17,44,89,121};
@@ -260,12 +260,13 @@ void R7Processor::processBlock(juce::AudioBuffer<float>& buffer,juce::MidiBuffer
 }
 int R7Processor::sharedWindowWidth(){return shared().width.load(std::memory_order_relaxed);}
 void R7Processor::setSharedWindowWidth(int v){v=juce::jlimit(980,1960,v);shared().width.store(v,std::memory_order_relaxed);shared().set("windowWidth",v);}
-bool R7Processor::modernEdit(){return shared().modern.load()!=0;}
-void R7Processor::setModernEdit(bool modern){
- if(shared().modern.exchange(int(modern))!=int(modern))shared().set("modernEdit",int(modern));
+int R7Processor::editMode(){return shared().panelMode.load();}
+void R7Processor::setEditMode(int v){
+ v=juce::jlimit(0,2,v);
+ if(shared().panelMode.exchange(v)!=v)shared().set("editMode",v);
 }
 int R7Processor::sharedTheme(){return shared().theme.load(std::memory_order_relaxed);}
-void R7Processor::setSharedTheme(int v){v=juce::jlimit(0,3,v);shared().theme.store(v,std::memory_order_relaxed);shared().set("theme",v);}
+void R7Processor::setSharedTheme(int v){v=v==1?1:0;shared().theme.store(v,std::memory_order_relaxed);shared().set("theme",v);}
 int R7Processor::sharedDisplayLevel(){return shared().display.load(std::memory_order_relaxed);}
 void R7Processor::setSharedDisplayLevel(int v){v=juce::jlimit(0,4,v);shared().display.store(v,std::memory_order_relaxed);shared().set("displayLevel",v);}
 int R7Processor::sharedMotion(){return shared().motion.load(std::memory_order_relaxed);}

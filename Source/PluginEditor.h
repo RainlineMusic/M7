@@ -26,7 +26,7 @@ public:
 private:
  class EditPanel;
  std::unique_ptr<EditPanel> editPanel;
- void mouseDown(const juce::MouseEvent&) override;
+ void adjustEdit(int delta);
  void syncEditPanel();
  int editorHeight(int width) const;
  bool classicOpen=false;

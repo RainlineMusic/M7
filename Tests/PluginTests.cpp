@@ -108,7 +108,7 @@ int main(int argc,char** argv){
   const int rackHeight=ed->getHeight(),rackWidth=ed->getWidth();
   auto* panel=ed->findChildWithID("edit-panel");
   check(panel!=nullptr,"no Edit extension");
-  R7Processor::setModernEdit(false);
+  R7Processor::setEditMode(R7Processor::Classic);
   press("edit");
   check(!panel->isVisible(),"Classic opened automatically");
   press("display");
@@ -120,11 +120,14 @@ int main(int argc,char** argv){
   };
   auto rackClick=[&]{ed->mouseDown(mouse(ed.get(),{15,15},1));};
   rackClick();
+  check(panel->isVisible(),"Classic closed on rack click");
+  press("display");
   check(!panel->isVisible() && ed->getHeight()==rackHeight,"Classic did not collapse");
+  press("display");press("prog");check(!panel->isVisible(),"Classic exit");
   press("system");press("prev");press("encoder",juce::KeyPress::upKey);
-  check(R7Processor::modernEdit(),"System Edit Mode");
-  press("edit");press("display");rackClick();
-  check(panel->isVisible(),"Modern closed inside Edit");
+  check(R7Processor::editMode()==R7Processor::Edit,"System Edit Mode");
+  press("edit");rackClick();
+  check(panel->isVisible(),"Edit closed inside Edit");
   const auto originalProgram=p.getCurrentProgram();
   p.loadProgram(r7::labPrograms+10);
   auto gold=p.parameters();
@@ -132,7 +135,27 @@ int main(int argc,char** argv){
    const float scale=panel->getWidth()/1440.f;
    juce::Point<float> pt{item.x*scale,(item.y-147)*scale};
    auto& d=r7::descriptors[item.param];
-   const int delta=gold[item.param]>=d.max?-1:1;
+   if(item.param==r7::ESelect){
+    p.setValue(d.id,5);
+    pt.x+=54*scale;
+    for(int click=1;click<=3;++click){
+     auto e=mouse(panel,pt,click);panel->mouseDown(e);panel->mouseUp(e);
+     if(click==2)panel->mouseDoubleClick(e);
+    }
+    check(p.parameters()[item.param]==8,"Early Select rapid clicks");
+    p.setValue(d.id,gold[item.param]);continue;
+   }
+   if(item.param==r7::Mix){
+    auto e=mouse(panel,pt,1);panel->mouseDown(e);panel->mouseUp(e);
+    check(p.parameters()[r7::Mix]==40,"left endpoint must be early only");
+    press("encoder",juce::KeyPress::upKey);
+    check(p.parameters()[r7::Mix]==39,"encoder should move towards reverb");
+    pt.x+=item.width*scale;
+    auto right=mouse(panel,pt,1);panel->mouseDown(right);panel->mouseUp(right);
+    check(p.parameters()[r7::Mix]==0,"right endpoint must be reverb only");
+    panel->mouseDoubleClick(mouse(panel,pt,2));
+   }
+   const int delta=(gold[item.param]>=d.max?-1:1)*(item.param==r7::Mix?-1:1);
    juce::MouseWheelDetails wheel{};
    wheel.deltaY=float(delta);
    panel->mouseWheelMove(mouse(panel,pt,1),wheel);
@@ -144,11 +167,29 @@ int main(int argc,char** argv){
    check(p.parameters()==changed,"Edit step differs from encoder");
    panel->mouseDoubleClick(mouse(panel,pt,2));
   }
+  {
+   auto picker=dynamic_cast<R7Editor*>(ed.get())->createPresetBrowserContent();
+   auto* list=dynamic_cast<juce::ListBox*>(picker->findChildWithID("preset-programs"));
+   check(list!=nullptr,"Edit browser");
+   list->getListBoxModel()->returnKeyPressed(1);
+   check(panel->isVisible() && p.getCurrentProgram()==r7::banks[0].first+1,"preset recall left Edit");
+  }
   p.loadProgram(originalProgram);
   press("prog");
-  check(!panel->isVisible() && ed->getHeight()==rackHeight,"Modern did not close");
+  check(!panel->isVisible() && ed->getHeight()==rackHeight,"Edit did not close");
+  press("system");press("encoder",juce::KeyPress::upKey);
+  check(panel->isVisible() && R7Processor::editMode()==R7Processor::Always,"Always in System");
+  p.setValue("rt",2.f);
+  juce::MouseWheelDetails w{};w.deltaY=1;
+  const float sc=panel->getWidth()/1440.f;
+  panel->mouseWheelMove(mouse(panel,{637*sc,58*sc},1),w);
+  check(p.value("rt")>2 && R7Processor::editMode()==R7Processor::Always,"Always changed System");
+  press("prog");check(panel->isVisible(),"Always closed in Program");
+  {R7Processor other;std::unique_ptr<juce::AudioProcessorEditor> view(other.createEditor());
+   check(view->findChildWithID("edit-panel")->isVisible(),"Always not shared");}
   press("system");press("encoder",juce::KeyPress::downKey);press("next");press("prog");
-  check(!R7Processor::modernEdit(),"Classic restore");
+  check(!panel->isVisible() && R7Processor::editMode()==R7Processor::Edit,"Edit restore");
+  p.loadProgram(originalProgram);
   auto h=r7::banks[0],pl=r7::banks[1];
   for(const auto& bank:r7::banks)p.rememberProgram(bank.first);
   p.setCurrentProgram(h.first);
@@ -291,8 +332,8 @@ int main(int argc,char** argv){
   check(p.programValues(savedUser,userBase)&&std::abs(userBase[r7::RT]-3.2f)<.001f,"User reset base followed edits");
   R7Processor p3;check(R7Processor::programName(savedUser)=="R7_ CHECK","User bank shared between instances");
   check(R7Processor::favoritePreset(0)==17&&R7Processor::favoritePreset(1)==44&&R7Processor::favoritePreset(2)==89&&R7Processor::favoritePreset(3)==121,"factory quick preset defaults");
-  R7Processor::setSharedTheme(2);R7Processor::setSharedDisplayLevel(3);R7Processor::setSharedMotion(1);R7Processor::setSharedWindowWidth(1470);
-  check(R7Processor::sharedTheme()==2&&R7Processor::sharedDisplayLevel()==3&&R7Processor::sharedMotion()==1&&R7Processor::sharedWindowWidth()==1470,"global UI settings between instances");
+  R7Processor::setSharedTheme(1);R7Processor::setSharedDisplayLevel(3);R7Processor::setSharedMotion(1);R7Processor::setSharedWindowWidth(1470);
+  check(R7Processor::sharedTheme()==1&&R7Processor::sharedDisplayLevel()==3&&R7Processor::sharedMotion()==1&&R7Processor::sharedWindowWidth()==1470,"global UI settings between instances");
   R7Processor::setSharedTheme(0);R7Processor::setSharedMotion(0);
   ed.reset();p.releaseResources();std::cout<<"PASS processor state, Impulse routing/reset, editor construction and bypass\n";
   return 0;
