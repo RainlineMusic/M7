@@ -2,6 +2,7 @@
 #include "DisplayFont.h"
 #include "BinaryData.h"
 #include "EditLayout.h"
+#include "License.h"
 #include <cmath>
 #include <algorithm>
 
@@ -309,26 +310,26 @@ public:
         const bool light=owner.theme==1;
         g.setColour(juce::Colour(0xff080809));g.fillRoundedRectangle(118,141,1204,348,6);
         g.setColour(juce::Colour(light?0xff646464:0xff343436));g.fillRoundedRectangle(120,141,1200,345,4);
-        juce::ColourGradient tray(juce::Colour(light?0xff525253:0xff09090b),0,147,juce::Colour(light?0xffa09f9d:0xff17181a),0,484,false);
-        tray.addColour(.085,juce::Colour(light?0xff90908e:0xff151618));
+        juce::ColourGradient tray(juce::Colour(light?0xff7c7c7d:0xff09090b),0,147,juce::Colour(light?0xffa09f9d:0xff17181a),0,484,false);
+        tray.addColour(.085,juce::Colour(light?0xffa5a4a2:0xff151618));
         tray.addColour(.24,juce::Colour(light?0xffbbbab7:0xff1d1e20));
         tray.addColour(.6,juce::Colour(light?0xffb3b2af:0xff1b1c1e));
         g.setGradientFill(tray);g.fillRoundedRectangle(121,141,1198,343,3);
         for(int x:{519,920}){
-            g.setColour(juce::Colour(light?0xff838380:0xff0c0c0d));g.fillRect(x,147,1,337);
+            g.setColour(juce::Colour(light?0xff979694:0xff0c0c0d));g.fillRect(x,147,1,337);
             g.setColour(juce::Colour(light?0xffd0cfcc:0xff2a2b2c));g.fillRect(x+1,147,1,337);
         }
-        g.setColour(juce::Colour(light?0xff838380:0xff0d0e0f));g.fillRect(122,325,1196,1);
+        g.setColour(juce::Colour(light?0xff979694:0xff0d0e0f));g.fillRect(122,325,1196,1);
         g.setColour(juce::Colour(light?0xffd0cfcc:0xff2b2c2d));g.fillRect(122,326,1196,1);
         auto metal=[&](float x,float y,float w,float h,bool knob){
             juce::Graphics::ScopedSaveState save(g);
             juce::Rectangle<float> box(x-w/2,y-h/2,w,h);
-            juce::ColourGradient shadow(juce::Colours::black.withAlpha(light?.34f:.66f),x,y+h*.1f,juce::Colours::transparentBlack,x+w*.87f,y+h*.1f,true);
-            shadow.addColour(.50,juce::Colours::black.withAlpha(light?.18f:.38f));
-            g.setGradientFill(shadow);g.fillRect(box.expanded(w*.4f,w*.7f));
+            juce::ColourGradient shadow(juce::Colours::black.withAlpha(light?.19f:.66f),x,y+h*.1f,juce::Colours::transparentBlack,x+w*(light?1.03f:.87f),y+h*.1f,true);
+            shadow.addColour(.50,juce::Colours::black.withAlpha(light?.085f:.38f));
+            g.setGradientFill(shadow);g.fillRect(box.expanded(w*.6f,w*.85f));
             juce::Path mask;mask.addEllipse(box);g.reduceClipRegion(mask);
             const float sx=w/(knob?90.f:50.f),sy=h/(knob?92.f:32.f);
-            g.setOpacity(.89f);
+            g.setOpacity(light?1.f:.89f);
             g.drawImage(owner.plate,juce::Rectangle<float>(x-(knob?219.f:867.f)*sx,y-(knob?117.4f:87.f)*sy,1960*sx,225*sy));
         };
         g.setFont(panelFont(16.f));
@@ -366,6 +367,7 @@ public:
     }
 };
 
+#include "Activation.inc"
 R7Editor::R7Editor(R7Processor& proc):AudioProcessorEditor(proc),p(proc){
  const int width=R7Processor::sharedWindowWidth();
  applyTheme(selectedTheme());
@@ -385,7 +387,10 @@ R7Editor::R7Editor(R7Processor& proc):AudioProcessorEditor(proc),p(proc){
  for(int i=0;i<4;++i)control(("favorite"+std::to_string(i+1)).c_str(),1344.f+85.f*i,67.4f,51,30);
  control("mix",1674,150.6f,54,54,true);control("power",1760,81.1f,54,54);
  setSize(width,juce::roundToInt(width*225./1960.));
- restoringSize=false;resized();syncEditPanel();startTimerHz(25);
+ restoringSize=false;resized();syncEditPanel();
+ activation=std::make_unique<Activation>(*this);
+ addChildComponent(*activation);activation->setBounds(getLocalBounds());activation->poll();
+ startTimerHz(25);
 }
 void R7Editor::applyTheme(int index){
  index=juce::jlimit(0,1,index);
@@ -432,7 +437,7 @@ void R7Editor::syncEditPanel(){
   resized();
  }
  if(expanded){
-  editPanel->setEnabled(p.value("power")>=.5f);
+  editPanel->setEnabled(p.value("power")>=.5f && (!activation||!activation->isVisible()));
   editPanel->refresh();
  }
 }
@@ -440,6 +445,7 @@ void R7Editor::resized(){
  if(!restoringSize&&getWidth()>=980&&getWidth()<=1960){p.editorWidth.store(getWidth());if(getWidth()!=R7Processor::sharedWindowWidth())R7Processor::setSharedWindowWidth(getWidth());}
  const int rack=juce::roundToInt(getWidth()*225./1960.);
  const int lip=juce::roundToInt(getWidth()*147./1440.);
+ if(activation)activation->setBounds(getLocalBounds());
  if(editPanel)editPanel->setBounds(0,lip,getWidth(),std::max(0,getHeight()-lip));
  float sx=getWidth()/1960.f,sy=rack/225.f;
  for(auto& z:zones)z.zone->setBounds(juce::Rectangle<float>(z.logical.getX()*sx,z.logical.getY()*sy,z.logical.getWidth()*sx,z.logical.getHeight()*sy).toNearestInt());
@@ -482,7 +488,7 @@ std::pair<juce::String,juce::String> R7Editor::lines()const{
   if(p.modelStatus.load()==1||p.modelStatus.load()==2)label+=" ...";
   return {label,formatted(edit)};
  }
- if(mode==Mode::system){switch(system){case 0:return {"Wet Mix",juce::String(p.value("wet"),1)+" %"};case 1:return {"Input Gain",juce::String(p.value("input"),1)+" dB"};case 2:return {"Motion",R7Processor::sharedMotion()?"Motion on":"Motion off"};case 3:return {"Display Level",juce::String(displayNames[displayPending])+(displayPending!=R7Processor::sharedDisplayLevel()?" *":"")};case 6:return {"Edit Mode",editModes[R7Processor::editMode()]};case 4:return {"Theme",themeNames[juce::jlimit(0,1,theme)]};default:return {"Impulse Bank",p.modelStatus.load()==4?(p.modelError.load()==1?"Missing - Enter":"Error - Enter"):p.modelStatus.load()==1?"Waiting":p.modelStatus.load()==2?"Loading":p.modelStatus.load()==3?(p.measured.load()?"Measured":"Interpolated"):"Not prepared"};}}
+ if(mode==Mode::system){switch(system){case 7:return {p.access->trialUsable()?"Activate":"Activation",p.access->paid()?"Activated":p.access->trialUsable()?"Trial":"Not activated"};case 0:return {"Wet Mix",juce::String(p.value("wet"),1)+" %"};case 1:return {"Input Gain",juce::String(p.value("input"),1)+" dB"};case 2:return {"Motion",R7Processor::sharedMotion()?"Motion on":"Motion off"};case 3:return {"Display Level",juce::String(displayNames[displayPending])+(displayPending!=R7Processor::sharedDisplayLevel()?" *":"")};case 6:return {"Edit Mode",editModes[R7Processor::editMode()]};case 4:return {"Theme",themeNames[juce::jlimit(0,1,theme)]};default:return {"Impulse Bank",p.modelStatus.load()==4?(p.modelError.load()==1?"Missing - Enter":"Error - Enter"):p.modelStatus.load()==1?"Waiting":p.modelStatus.load()==2?"Loading":p.modelStatus.load()==3?(p.measured.load()?"Measured":"Interpolated"):"Not prepared"};}}
  if(mode==Mode::recall)return {"Recall Preset",R7Processor::programName(browsedProgram)+" ?"};
  if(mode==Mode::store){const bool blink=((juce::Time::getMillisecondCounter()/500)&1)==0;return {"Store Preset",saveName+(blink?"_":" ")};}
  const int program=browsedProgram;
@@ -532,7 +538,7 @@ void R7Editor::turn(int n){
 }
 void R7Editor::select(int n){
  overlayUntil=0;
- if(mode==Mode::edit)edit=(edit+n+r7::Count)%r7::Count;else if(mode==Mode::system){system=(system+n+7)%7;displayPending=R7Processor::sharedDisplayLevel();}else if(mode==Mode::program){syncProgram();p.rememberProgram(browsedProgram);const int bank=r7::bankForProgram(r7::stepBank(browsedProgram,n));browsedProgram=p.bankSelection(bank);}else turn(n);repaint();
+ if(mode==Mode::edit)edit=(edit+n+r7::Count)%r7::Count;else if(mode==Mode::system){system=(system+n+8)%8;displayPending=R7Processor::sharedDisplayLevel();}else if(mode==Mode::program){syncProgram();p.rememberProgram(browsedProgram);const int bank=r7::bankForProgram(r7::stepBank(browsedProgram,n));browsedProgram=p.bankSelection(bank);}else turn(n);repaint();
 }
 void R7Editor::action(const juce::String& id){
  if(id=="input"){p.setValue("input",0.f);showValue("input");repaint();return;}
@@ -542,17 +548,19 @@ void R7Editor::action(const juce::String& id){
  if(p.value("power")<.5f)return;
  if(id=="prev")select(-1);else if(id=="next")select(1);
  else if(id=="display"){
+  if(mode==Mode::system){if(!p.access->paid())activation->show();return;}
   if(mode==Mode::edit && R7Processor::editMode()==R7Processor::Classic){
    classicOpen=!classicOpen;
    syncEditPanel();return;
   }
   if(mode==Mode::store)showNameEditor();else showPresetBrowser();return;}
- else if(id=="prog"){if(mode==Mode::program)browsedProgram=p.getCurrentProgram();mode=Mode::program;syncProgram();}else if(id=="edit")mode=Mode::edit;else if(id=="system"){mode=Mode::system;displayPending=R7Processor::sharedDisplayLevel();}
+ else if(id=="prog"){if(mode==Mode::program)browsedProgram=p.getCurrentProgram();mode=Mode::program;syncProgram();}else if(id=="edit")mode=Mode::edit;else if(id=="system"){mode=Mode::system;if(p.access->trialUsable())system=7;displayPending=R7Processor::sharedDisplayLevel();}
  else if(id=="reg"){browsedProgram=p.getCurrentProgram();mode=Mode::recall;}else if(id=="store"){mode=Mode::store;saveName.clear();}
  else if(id=="enter"){
   if(mode==Mode::program){syncProgram();loadBrowsedProgram(browsedProgram);}
   else if(mode==Mode::recall)loadBrowsedProgram(browsedProgram);
   else if(mode==Mode::store){const int saved=p.storeCurrentUserPreset(saveName);if(saved<0){showValue("full");repaint();return;}browsedProgram=lastObservedProgram=saved;saveName.clear();mode=Mode::program;}
+  else if(mode==Mode::system&&system==7){if(!p.access->paid())activation->show();return;}
   else if(mode==Mode::system&&system==5){p.retryBank();repaint();return;}
   else if(mode==Mode::system&&system==3){R7Processor::setSharedDisplayLevel(displayPending);p.setValue("displayLevel",float(displayPending));repaint();return;}
   mode=Mode::program;syncProgram();
@@ -565,7 +573,7 @@ void R7Editor::action(const juce::String& id){
 
  syncEditPanel();
  for(auto& z:zones)if(z.zone->getComponentID()=="display"){
-  const auto title=mode==Mode::edit && R7Processor::editMode()==R7Processor::Classic?"Edit parameters":"Preset browser";
+  const auto title=mode==Mode::system?"Activation":mode==Mode::edit && R7Processor::editMode()==R7Processor::Classic?"Edit parameters":"Preset browser";
   z.zone->setTooltip(title);z.zone->setTitle(title);
  }
  repaint();
@@ -613,4 +621,4 @@ void R7Editor::showNameEditor(){
  auto& popup=juce::CallOutBox::launchAsynchronously(std::move(content),screenTarget,nullptr);popup.setDismissalMouseClicksAreAlwaysConsumed(true);nameCallout=&popup;
 }
 void R7Editor::showValue(const char* parameter){overlayParameter=parameter;overlayUntil=juce::Time::getMillisecondCounterHiRes()+1800.;}
-void R7Editor::timerCallback(){syncEditPanel();const int width=R7Processor::sharedWindowWidth();if(width!=getWidth())setSize(width,editorHeight(width));if(theme!=selectedTheme())applyTheme(selectedTheme());syncProgram();meterL=std::max(p.meterL.load(),meterL*.85f);meterR=std::max(p.meterR.load(),meterR*.85f);repaint(0,0,getWidth(),juce::roundToInt(getWidth()*225./1960.));}
+void R7Editor::timerCallback(){activation->poll();syncEditPanel();const int width=R7Processor::sharedWindowWidth();if(width!=getWidth())setSize(width,editorHeight(width));if(theme!=selectedTheme())applyTheme(selectedTheme());syncProgram();meterL=std::max(p.meterL.load(),meterL*.85f);meterR=std::max(p.meterR.load(),meterR*.85f);repaint(0,0,getWidth(),juce::roundToInt(getWidth()*225./1960.));}

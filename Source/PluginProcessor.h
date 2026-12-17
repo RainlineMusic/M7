@@ -6,9 +6,11 @@
 #include <atomic>
 #include <memory>
 #include <mutex>
+namespace r7license { class LicenseState; }
 class R7Processor final:public juce::AudioProcessor,private juce::Thread {
 public:
  struct UserPreset {bool valid=false;juce::String name; r7::Params params=r7::defaults();};
+ juce::SharedResourcePointer<r7license::LicenseState> access;
  R7Processor();~R7Processor() override;
  void prepareToPlay(double,int)override;void releaseResources()override;void reset()override;
  void processBlock(juce::AudioBuffer<float>&,juce::MidiBuffer&)override;

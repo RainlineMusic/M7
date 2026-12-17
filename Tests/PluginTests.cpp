@@ -1,11 +1,15 @@
 #include "../Source/PluginProcessor.h"
 #include "../Source/PluginEditor.h"
 #include "../Source/EditLayout.h"
+#include "../Source/License.h"
 #include <iostream>
 #include <cmath>
 #include <iomanip>
 #include <cstdlib>
 #include <limits>
+// This standalone DSP harness substitutes only the access decision at link time.
+// Packaged formats link AudioAccess.cpp and are checked separately by FormatSmoke.
+bool r7AudioAccess(const r7license::LicenseState&) noexcept { return true; }
 static void check(bool result,const char* msg){if(!result)throw std::runtime_error(msg);}
 static void checkGoldStartup(bool installed){
  constexpr int gold = r7::labPrograms + 10;
@@ -67,6 +71,16 @@ int main(int argc,char** argv){
  try{
   juce::ScopedJuceInitialiser_GUI gui;
   R7Processor::setSharedMotion(0);
+  {
+   const char* testModulus="d9e67e9d7ca5bc5705091a6113e25363a49c144a211d20fbce54180c64e444c6ddfec6c4507108eed772df16633050c7af25c69425f303d30e3f985257014a0b0f622d26181f1d76012406ca76be01a6f352de8ff5b06fe10cc254f0ee893d7cac27768946b15cf0486d6ecc516184938b9afc2da2844440599eabdc31c9b5936c07fcb25d097e697dad5ca2868f96e433aa4ae5ee124957b7b352e938ae235cfc1a6a75755ca1980395815a604e69ffd90663174843f50bae2f06792c31df8a483dcaef5a153bf11071cd187dc936c5e5f74bf0ca67f1812e4ce6a56a4d20e568818db52e0537bf97db846993214187e7bbe19ea958197d4fcdb22b0099e24b";
+   const juce::String device="202030433671993288877924875005945457153090",token="RV2.12345678-1234-4234-8234-0123456789ab.202030433671993288877924875005945457153090.9cc2b55fc8ec5330104fb17985ad66aebedd9470e081791f14194aa4529cb2e77f16e8ab98b4c212433cb577d50d4280191eb1b67ea072d2c0134bfa552da1ed4148c71071254248d17185e15e167c5f005c0bc5a6c7a0890f92aa923b33dacdaa8ee2e047518a123caec698ee76d75ad5cd1a11ccbbbd41d5f51fd0cda583e7f188c4ce301657a80aa76569ea2aa4f26e747f79ce162ed4c62851a4c86ba0752a12676a6426e3d6ed6f8fd3c897b7abd3c62ad8dd57b909e67d82dd142707ae2b21607bf1db015c5dcf646129b9d687601503fb83f41397f571bae5731e92d53dca763f8a5322cd9f1f33363a8cb4e3e26b18ed707c9bcc131e3f0e574a3518";
+   check(r7license::canonicalDeviceCode(device)==device,"device checksum");
+   check(r7license::verifyLicense(token,device,testModulus)&&r7auth::paidSignature(token,device,testModulus),"RV2 signature");
+   check(!r7license::verifyLicense(token,device)&&!r7license::verifyLicense(token.replace("RV2","CP2"),device,testModulus),"foreign token");
+   const juce::String trial="TR2|R7Verb|12345678-1234-4234-8234-0123456789ab|202030433671993288877924875005945457153090|1800000000|1800604800|1800000000|1800086400|0123456789abcdef0123456789abcdef|active|1|2b8cb3d543370b004cfc1fd1b3152948f2b18b64d7c5ae23995954e858a2096d9b89bacd0a643828dc30caf3b0ae2d68fc73c3ada101ad69372b1bce3c13f60e0d10f96c4b111d411d61d6e4fbe22aa3374258a9e675d227bb7c1a40b6da32f46609282467d028d51a39c97d4804531370e42902accd14b285129f01ad2d3560a66a88d22438ad59fd7fd16fc1bc3242da304394fd3fa347b15b651bddf85dba1b3ab112ef352c8954ddbece83416300251ec275611d2232b27e8c29a95285ae47e8d4b335be675610183705c9dc07bfd053b8186c711430b51f5b480af2e66ee7cd35e9a70dbe60b20e050cdd4e9fcc8e784aa720a42356c8c386e1d6a6ba2d",nonce="0123456789abcdef0123456789abcdef";
+   check(rainlinetrial::verifyPermit(trial,"R7Verb",device,testModulus,nonce).valid && r7auth::trialSignature(trial,testModulus),"TR2 signature");
+   check(!rainlinetrial::verifyPermit(trial,"R7Verb",device,testModulus,"bad").valid,"nonce mismatch");
+  }
   checkGoldStartup(std::getenv("RAINLINE_R7_BANK")!=nullptr);
   R7Processor p;p.setNonRealtime(true);
   for(int index=r7::labPrograms;index<r7::userBankFirst;++index){
@@ -124,7 +138,7 @@ int main(int argc,char** argv){
   press("display");
   check(!panel->isVisible() && ed->getHeight()==rackHeight,"Classic did not collapse");
   press("display");press("prog");check(!panel->isVisible(),"Classic exit");
-  press("system");press("prev");press("encoder",juce::KeyPress::upKey);
+  press("system");press("prev");press("prev");press("encoder",juce::KeyPress::upKey);
   check(R7Processor::editMode()==R7Processor::Edit,"System Edit Mode");
   press("edit");rackClick();
   check(panel->isVisible(),"Edit closed inside Edit");
@@ -187,7 +201,7 @@ int main(int argc,char** argv){
   press("prog");check(panel->isVisible(),"Always closed in Program");
   {R7Processor other;std::unique_ptr<juce::AudioProcessorEditor> view(other.createEditor());
    check(view->findChildWithID("edit-panel")->isVisible(),"Always not shared");}
-  press("system");press("encoder",juce::KeyPress::downKey);press("next");press("prog");
+  press("system");press("encoder",juce::KeyPress::downKey);press("next");press("next");press("prog");
   check(!panel->isVisible() && R7Processor::editMode()==R7Processor::Edit,"Edit restore");
   p.loadProgram(originalProgram);
   auto h=r7::banks[0],pl=r7::banks[1];

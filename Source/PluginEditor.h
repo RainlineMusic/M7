@@ -24,6 +24,8 @@ public:
  void paint(juce::Graphics&)override;void resized()override;
  std::unique_ptr<juce::Component> createPresetBrowserContent();
 private:
+ class Activation;
+ std::unique_ptr<Activation> activation;
  class EditPanel;
  std::unique_ptr<EditPanel> editPanel;
  void adjustEdit(int delta);

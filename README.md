@@ -8,8 +8,8 @@ Stereo convolution reverb for Windows x64 (VST3, AAX Developer, standalone) and 
 
 Extract both the Actions download and its inner zip. Quit your host and copy the complete Bank directory to one of these locations.
 
-- Windows — %APPDATA%/Rainline/R7/Bank
-- macOS — ~/Library/Application Support/Rainline/R7/Bank
+- Windows — %APPDATA%/RainlineMusic/R7 Verb/Bank
+- macOS — ~/Library/RainlineMusic/R7 Verb/Bank
 
 The manifest.tsv file must be directly inside Bank. The packaged bank includes Extra. Check that Bank/Extra/extra.tsv exists. Leave the base files intact. An existing RAINLINE_R7_BANK environment variable pointing to a valid bank takes priority. The standalone app can also find a nearby Bank directory.
 
@@ -26,3 +26,6 @@ If no valid kernel loads, the wet portion is silent and bypass still passes dry 
 ## Validation
 
 Actions restores the original bank from the pinned repository revision, checks SHA-256, exercises factory programs, the 18 Edit controls, the missing-bank path, processor state and VST3 loading, and runs AU validation on macOS. The numerical convolution comparison uses the frozen 0.5.0 convolution implementation with the same kernels. It does not measure agreement with hardware. CI verifies Extra and its six direct captures before packaging. The AAX bundle is checked for its binary and architecture. AAX Developer requires a developer host. Commercial Pro Tools requires PACE signing, which is not configured in this build.
+
+R7 Verb checks a VERB key online or imports a signed .verblicense for this computer. The seven-day trial requires consent and periodic connectivity. Without a valid permit the signal passes through dry. In System select Activation and click the display to upgrade a trial.
+Settings live in RainlineMusic/R7 Verb.settings beside the R7 Verb folder. The previous bank location remains a fallback.

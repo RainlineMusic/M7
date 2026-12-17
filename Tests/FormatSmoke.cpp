@@ -47,13 +47,14 @@ int main(int argc, char** argv)
                 {
                     const auto x = block.getSample(c, j);
                     if (!std::isfinite(x)) return 5;
+                    if (pos+j==0 && std::abs(x-(c==0?1.f:0.f))>1.e-6f)return 8;
                     if (pos+j>0) energy[c] += double(x) * x;
                 }
         }
         std::cout << "Release VST3 resources\n";
         plugin->releaseResources();
         std::cout << "VST3 stereo tail energy: " << energy[0] << ", " << energy[1] << "\n";
-        if (!(energy[0] > 1e-8 && energy[1] > 1e-8)) return 6;
+        if (energy[0] != 0 || energy[1] != 0) return 6;
     }
     std::cout << "Destroy VST3 instance\n";
     plugin.reset();

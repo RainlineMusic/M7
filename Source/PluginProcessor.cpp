@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
-#include "BinaryData.h"
+#include "License.h"
+bool r7AudioAccess(const r7license::LicenseState&) noexcept;
 #include "HardwareParameters.h"
 #include <cmath>
 #include <cstdlib>
@@ -18,14 +19,23 @@ static_assert(r7::sameText(initialPreset.bank, "Halls") && initialPreset.slot ==
               && r7::sameText(initialPreset.name, "Gold Hall"));
 struct SharedPreferences {
  juce::CriticalSection lock;
- static juce::PropertiesFile::Options options(){juce::PropertiesFile::Options o;o.applicationName="R7 Verb";o.folderName="Rainline Music";o.filenameSuffix="settings";o.osxLibrarySubFolder="Application Support";o.millisecondsBeforeSaving=-1;return o;}
+ static juce::PropertiesFile::Options options(){juce::PropertiesFile::Options o;o.applicationName="R7 Verb";o.folderName="RainlineMusic";o.filenameSuffix="settings";o.osxLibrarySubFolder="Application Support";o.millisecondsBeforeSaving=-1;return o;}
  juce::StringPairArray cached;
  std::atomic<int> width{1470},theme{0},display{3},motion{1},panelMode{1};
  std::array<std::atomic<int>,4> favorites{};
  // Keep only plain data at DLL scope. PropertiesFile owns a Timer and
  // ChangeBroadcaster, which must be destroyed before the JUCE module shuts down.
+ static juce::File settings(){
+  return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("RainlineMusic/R7 Verb.settings");
+ }
  SharedPreferences(){
-  juce::PropertiesFile file(options());cached=file.getAllProperties();
+  auto legacy=options();legacy.folderName="Rainline Music";
+  auto target=settings();
+  if(!target.existsAsFile() && legacy.getDefaultFile().existsAsFile()){
+   target.getParentDirectory().createDirectory();
+   legacy.getDefaultFile().copyFileTo(target);
+  }
+  juce::PropertiesFile file(settings(),options());cached=file.getAllProperties();
   width.store(juce::jlimit(980,1960,file.getIntValue("windowWidth",1470)));
   panelMode.store(juce::jlimit(0,2,file.getIntValue("editMode",file.getBoolValue("modernEdit",true)?1:0)));
   theme.store(file.getIntValue("theme",0)==1?1:0);
@@ -36,7 +46,7 @@ struct SharedPreferences {
  }
  void set(const juce::String& key,int v){setText(key,juce::String(v));}
  juce::String get(const juce::String& key){juce::ScopedLock guard(lock);return cached.getValue(key,{});}
- void setText(const juce::String& key,const juce::String& v){juce::ScopedLock guard(lock);if(cached.getValue(key,{})==v&&cached.containsKey(key))return;cached.set(key,v);juce::PropertiesFile file(options());file.setValue(key,v);file.saveIfNeeded();}
+ void setText(const juce::String& key,const juce::String& v){juce::ScopedLock guard(lock);if(cached.getValue(key,{})==v&&cached.containsKey(key))return;cached.set(key,v);juce::PropertiesFile file(settings(),options());file.setValue(key,v);file.saveIfNeeded();}
 };
 SharedPreferences& shared(){static SharedPreferences prefs;return prefs;}
 juce::NormalisableRange<float> exactRange(r7::Param p){
@@ -97,6 +107,8 @@ std::filesystem::path nativePath(const juce::String& path){
 std::filesystem::path findBank(){
  if(auto e=juce::SystemStats::getEnvironmentVariable("RAINLINE_R7_BANK",{});e.isNotEmpty()){auto p=nativePath(e);if(std::filesystem::exists(p/"manifest.tsv"))return p;}
  auto app=juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
+ auto current=app.getChildFile("RainlineMusic/R7 Verb/Bank");
+ if(current.getChildFile("manifest.tsv").existsAsFile())return nativePath(current.getFullPathName());
  #if JUCE_MAC
  app=app.getChildFile("Application Support");
  #endif
@@ -132,7 +144,7 @@ void R7Processor::prepareToPlay(double rate,int maxBlock){
  fs=rate;block=std::max(1,maxBlock);fadeLength=std::max(1,int(fs*.05));fadeRemaining=0;
  for(auto* b:{&dry,&input,&newWet,&oldWet})b->setSize(2,block,false,true,false);
  gainSm.reset(fs,.02);wetSm.reset(fs,.02);onSm.reset(fs,.02);
- gainSm.setCurrentAndTargetValue(juce::Decibels::decibelsToGain(inGain->load()));wetSm.setCurrentAndTargetValue(wet->load()/100.f);onSm.setCurrentAndTargetValue(power->load());
+ gainSm.setCurrentAndTargetValue(juce::Decibels::decibelsToGain(inGain->load()));wetSm.setCurrentAndTargetValue(wet->load()/100.f);onSm.setCurrentAndTargetValue(r7AudioAccess(*access)?power->load():0.f);
  preparedForAudio=true;initialMotion=sharedMotion()!=0;initialRequestParams=parameters();
  try{active=prepareEngine(initialMotion,initialRequestParams).release();modelError.store(0);modelStatus.store(3);}catch(...){active=nullptr;try{throw;}catch(const MissingBank&){modelError.store(1);}catch(...){modelError.store(2);}modelStatus.store(4);offlineFailedMode=initialMotion;offlineFailedParams=initialRequestParams;}
  measured.store(active&&active->measured);setLatencySamples(0);startThread(juce::Thread::Priority::low);
@@ -191,6 +203,7 @@ void R7Processor::run(){
 void R7Processor::processBlock(juce::AudioBuffer<float>& buffer,juce::MidiBuffer& midi){
  juce::ScopedNoDenormals denormals;midi.clear();
  if(!preparedForAudio||buffer.getNumChannels()<2)return;
+ if(!r7AudioAccess(*access) && !onSm.isSmoothing() && onSm.getCurrentValue()==0.f)return;
  const auto params=parameters();const int wanted=sharedMotion();
  const bool offline=isNonRealtime();
  if(!offline)offlineFailedMode=-1;
@@ -228,7 +241,7 @@ void R7Processor::processBlock(juce::AudioBuffer<float>& buffer,juce::MidiBuffer
  // aux must never double the direct signal. Bypass remains transparent.
  const bool available=active&&(!offline||(active->motion==bool(wanted)&&active->params==params));
  gainSm.setTargetValue(juce::Decibels::decibelsToGain(inGain->load()));
- wetSm.setTargetValue(wet->load()/100.f);onSm.setTargetValue(power->load());
+ wetSm.setTargetValue(wet->load()/100.f);onSm.setTargetValue(r7AudioAccess(*access)?power->load():0.f);
  const float moving=float(sharedMotion());
  float pL=0,pR=0;
  for(int pos=0;pos<buffer.getNumSamples();pos+=block){
