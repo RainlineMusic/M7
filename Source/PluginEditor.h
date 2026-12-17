@@ -52,7 +52,9 @@ private:
  Mode mode=Mode::program;int edit=0,system=0,slot=0,displayPending=3,theme=-1;
  int browsedProgram=0,lastObservedProgram=0;
  juce::Component::SafePointer<juce::CallOutBox> presetCallout;
- juce::Component::SafePointer<juce::CallOutBox> nameCallout;
+ juce::TextEditor naming;
+ void endNaming();
+ void mouseDown(const juce::MouseEvent&) override;
  juce::String saveName;
  double overlayUntil=0;juce::String overlayParameter;float meterL=0,meterR=0;
  void showValue(const char* parameter);

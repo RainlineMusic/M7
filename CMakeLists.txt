@@ -34,7 +34,11 @@ juce_add_plugin(RainlineR7
   AAX_CATEGORY Reverb
   AU_MAIN_TYPE kAudioUnitType_Effect
   IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE
-  COPY_PLUGIN_AFTER_BUILD FALSE)
+  EDITOR_WANTS_KEYBOARD_FOCUS TRUE COPY_PLUGIN_AFTER_BUILD FALSE)
+set_target_properties(RainlineR7 PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES)
+if(MSVC)
+ target_compile_options(RainlineR7 PRIVATE "$<$<CONFIG:Release>:/Gy>" "$<$<CONFIG:Release>:/Gw>")
+endif()
 juce_add_binary_data(R7Artwork NAMESPACE R7Artwork SOURCES Assets/hardware.jpg Assets/hardware_light.jpg Assets/silkscreen.svg Assets/browser.jpg Assets/LiberationSansRegular.ttf)
 target_sources(RainlineR7 PRIVATE Source/AudioAccess.cpp Source/NativeSecurity.cpp Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/Impulse/Model.cpp Source/Impulse/Engine.cpp)
 target_compile_definitions(RainlineR7 PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
@@ -67,3 +71,13 @@ target_link_libraries(R7FormatSmoke PRIVATE juce::juce_audio_processors PUBLIC j
 add_dependencies(R7FormatSmoke RainlineR7_VST3)
 get_target_property(r7_vst3_file RainlineR7_VST3 JUCE_PLUGIN_ARTEFACT_FILE)
 add_test(NAME R7VST3Load COMMAND R7FormatSmoke "${r7_vst3_file}")
+
+foreach(fmt IN ITEMS VST3 AU AAX Standalone)
+ if(TARGET RainlineR7_${fmt})
+  if(APPLE)
+   target_link_options(RainlineR7_${fmt} PRIVATE "$<$<CONFIG:Release>:-Wl,-dead_strip,-x>")
+  elseif(MSVC)
+   target_link_options(RainlineR7_${fmt} PRIVATE "$<$<CONFIG:Release>:/OPT:REF>" "$<$<CONFIG:Release>:/OPT:ICF>" "$<$<CONFIG:Release>:/DEBUG:NONE>")
+  endif()
+ endif()
+endforeach()

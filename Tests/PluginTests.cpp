@@ -215,7 +215,7 @@ int main(int argc,char** argv){
   press("enter");check(p.getCurrentProgram()==h.first,"encoder failed to wrap within bank");
   press("next");press("prog");press("enter");
   check(p.getCurrentProgram()==h.first,"PROG did not cancel pending program");
-  press("prev");press("enter");check(p.getCurrentProgram()==0,"bank wrap to Lab failed");
+  press("prev");press("enter");check(p.getCurrentProgram()==r7::banks[5].first,"factory bank wrap failed");
   // Every bank retains its last browsed preset, including after state restore.
   auto room=r7::banks[2];
   p.setCurrentProgram(room.first+4);press("prev");press("enter");
@@ -262,7 +262,7 @@ int main(int argc,char** argv){
   auto browser=dynamic_cast<R7Editor*>(ed.get())->createPresetBrowserContent();
   auto* bl=dynamic_cast<juce::ListBox*>(browser->findChildWithID("preset-banks"));
   auto* ps=dynamic_cast<juce::ListBox*>(browser->findChildWithID("preset-programs"));
-  check(bl&&ps&&bl->getListBoxModel()->getNumRows()==8,"browser bank list");
+  check(bl&&ps&&bl->getListBoxModel()->getNumRows()==7,"browser bank list");
   check(!bl->keyPressed(juce::KeyPress(juce::KeyPress::spaceKey)) && !ps->keyPressed(juce::KeyPress(juce::KeyPress::spaceKey)), "browser list consumed space");
   check(!bl->getMouseClickGrabsKeyboardFocus() && !ps->getMouseClickGrabsKeyboardFocus(), "browser list mouse click grabs focus");
   bl->selectRow(1);check(ps->getListBoxModel()->getNumRows()==pl.count,"browser did not change preset bank");

@@ -4,6 +4,9 @@ class R7Editor::Activation final : public juce::Component, public juce::FileDrag
     r7license::LicenseState& license;
     juce::Image blurred;
     juce::TextEditor key;
+    double finishAt=0,dimUntil=0;
+    bool pressedID=false;
+    void mouseUp(const juce::MouseEvent&) override {pressedID=false;repaint();}
     std::unique_ptr<juce::FileChooser> chooser;
     juce::String error,last;
     int tab=0;
@@ -50,7 +53,7 @@ class R7Editor::Activation final : public juce::Component, public juce::FileDrag
         repaint();
     }
     juce::String status()const{
-        if(license.paid())return "R7 Verb activated. Click outside to continue.";
+        if(license.paid())return "Activated";
         if(error.isNotEmpty())return error;
         if(license.trialExpired())return license.trialMessage();
         if(tab==1)return "Account / Devices / R7 Verb / Offline     Drop a .verblicense file here";
@@ -61,7 +64,7 @@ public:
     explicit Activation(R7Editor& e):owner(e),license(*e.p.access){
         setComponentID("activation");
         addAndMakeVisible(key);
-        key.setInputRestrictions(64,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789- ");
+        key.setAlpha(0.f);key.setInputRestrictions(64,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789- ");
         key.setSelectAllWhenFocused(true);
         key.setJustification(juce::Justification::centredLeft);
         key.setColour(juce::TextEditor::backgroundColourId,juce::Colours::transparentBlack);
@@ -77,14 +80,14 @@ public:
     void show(){
         if(isVisible())return;
         if(owner.presetCallout!=nullptr)owner.presetCallout->dismiss();
-        if(owner.nameCallout!=nullptr)owner.nameCallout->dismiss();
+        owner.endNaming();
         auto src=owner.createComponentSnapshot(owner.getLocalBounds(),true,.32f);
         if(src.isValid()){
             blurred=src.createCopy();
             juce::ImageConvolutionKernel blur(11);blur.createGaussianBlur(4.f);
             blur.applyToImage(blurred,src,src.getBounds());
         }
-        consent=false;wasAllowed=license.usable();select(0);
+        finishAt=0;consent=false;wasAllowed=license.usable();select(0);
         for(auto& z:owner.zones)z.zone->setEnabled(false);
         owner.editPanel->setEnabled(false);
         setVisible(true);toFront(false);repaint();
@@ -92,7 +95,14 @@ public:
     void poll(){
         if(!isVisible()){if(!license.usable())show();return;}
         if(license.trialExpired()&&tab==2)select(0);
-        if(license.paid()&&key.isVisible()){key.clear();key.setVisible(false);}
+        const double now=juce::Time::getMillisecondCounterHiRes();
+        if(dimUntil>0&&now>=dimUntil){dimUntil=0;repaint();}
+        if(license.paid()){
+            if(!finishAt){finishAt=now+1000;key.setVisible(false);key.clear();repaint();}
+            else if(now>=finishAt)closeIfAllowed();
+            return;
+        }
+        if(tab==0&&key.hasKeyboardFocus(false))repaint();
         if(!wasAllowed&&license.trialUsable()){closeIfAllowed();return;}
         wasAllowed=license.usable();
         auto s=status();
@@ -122,7 +132,7 @@ public:
         }else if(x>=778 && y>20 && y<104)execute();
         else if(tab==1 && x>304 && x<771 && y<101){
             juce::SystemClipboard::copyTextToClipboard(r7license::displayDeviceCode(license.deviceCode));
-            error="Device code copied. Drop your .verblicense here.";repaint();
+            pressedID=true;dimUntil=juce::Time::getMillisecondCounterHiRes()+150;error="Device code copied. Drop your .verblicense here.";repaint();
         }else if(tab==2 && x>305 && x<769 && y>25 && y<99){
             if(x<462){consent=!consent;error.clear();repaint();}
             else juce::URL(juce::String("https://rainlinemusic.com/")+(x<582?"trial?version=2026-10-18-trial-v1":x<686?"privacy":"eula")).launchInDefaultBrowser();
@@ -154,20 +164,31 @@ public:
         g.setColour(juce::Colours::black.withAlpha(.5f));g.fillRect(289,15,2,106);
         g.setColour(juce::Colour(0xff101012));g.fillRoundedRectangle(308,26,463,75,4);
         g.setColour(drag?displayInk(3):juce::Colours::black.withAlpha(.5f));g.drawRoundedRectangle(308,26,463,75,4,2);
-        if(!license.paid()){
+        {
             button(54,"Online",tab==0);button(146,"Offline",tab==1);
             if(!license.trialExpired())button(238,"Trial",tab==2);
             button(839,tab==0?"Activate":tab==1?"Import":license.trialStarted()?"Verify trial":"Start trial",false);
-        }else label("R7 Verb",145,65,215,25);
+        }
         auto lcd=[&](juce::String t,float x,float y,float w,float h){
             dotText(g,t,{x,y,w,h},displayInk(3),h);
         };
         if(license.paid())lcd("Activated",335,50,410,24);
         else if(tab==0){
-            if(key.isEmpty()&&!key.hasKeyboardFocus(false))lcd("VERB-XXXX-XXXX-XXXX-XXXX",324,53,435,20);
+            auto t=key.getText().toUpperCase();
+            if(t.isEmpty())lcd("VERB-XXXX-XXXX-XXXX-XXXX",324,53,435,20);
+            else {
+                const float advance=6.f*std::min(20.f/7.f,435.f/(6.f*t.length()-1));
+                auto sel=key.getHighlightedRegion();
+                if(key.hasKeyboardFocus(false)){
+                    g.setColour(juce::Colour(0xff733024));
+                    if(!sel.isEmpty())g.fillRect(324.f+advance*sel.getStart(),51.f,advance*sel.getLength(),24.f);
+                    else if((juce::Time::getMillisecondCounter()/500)%2)g.fillRect(324.f+advance*key.getCaretPosition(),51.f,1.f,24.f);
+                }
+                lcd(t,324,53,435,20);
+            }
         }else if(tab==1){
             lcd("Device ID   /   Copy",323,39,425,13);
-            lcd(r7license::displayDeviceCode(license.deviceCode),323,69,434,12);
+            dotText(g,r7license::displayDeviceCode(license.deviceCode),{323,69,434,12},displayInk(3).withMultipliedBrightness(pressedID||dimUntil>0?.62f:1.f),12);
         }else{
             g.setColour(displayInk(3));g.drawRect(327,55,16,16,1);
             if(consent)g.fillRect(330,58,10,10);

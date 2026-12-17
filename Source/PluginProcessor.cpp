@@ -37,7 +37,7 @@ struct SharedPreferences {
   }
   juce::PropertiesFile file(settings(),options());cached=file.getAllProperties();
   width.store(juce::jlimit(980,1960,file.getIntValue("windowWidth",1470)));
-  panelMode.store(juce::jlimit(0,2,file.getIntValue("editMode",file.getBoolValue("modernEdit",true)?1:0)));
+  panelMode.store(juce::jlimit(0,2,file.getIntValue("editMode",1)));
   theme.store(file.getIntValue("theme",0)==1?1:0);
   display.store(juce::jlimit(0,4,file.getIntValue("displayLevel",3)));
   motion.store(juce::jlimit(0,1,file.getIntValue("motion",1)));

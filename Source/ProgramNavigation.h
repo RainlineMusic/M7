@@ -53,13 +53,9 @@ constexpr int stepPreset(int program,int delta) noexcept {
     return b.first+wrapIndex(program-b.first+delta%b.count,b.count);
 }
 constexpr int stepBank(int program,int delta) noexcept {
-    // The panel arrows cycle the seven playable banks (Lab + six factory
-    // banks). User presets remain available from the preset browser, but are
-    // not an empty stop in the hardware-style bank cycle.
     const int bank=bankForProgram(program);
-    const int position=bank==6||bank==7?0:bank+1; // Lab, Halls, Plates, ... Spaces
-    const int next=wrapIndex(position+delta%7,7);
-    return next==0?banks[6].first:banks[static_cast<size_t>(next-1)].first;
+    const int start=bank<6?bank:(delta<0?0:5);
+    return banks[static_cast<size_t>(wrapIndex(start+delta%6,6))].first;
 }
 // JUCE normalises and denormalises the 0.1 dB parameter. The float
 // round-trip (including fused arithmetic on ARM) may leave a tiny residual
